@@ -1,5 +1,11 @@
 using Aorus15GThermal.Core;
 using System.Reflection;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Aorus15GThermal.Tests;
 
@@ -55,6 +61,11 @@ internal static class Program
         Run("Calibración: alta temperatura restaura Normal", CurveCalibrationControllerAbort);
         Run("Registro térmico: CSV con cabecera y columnas", ThermalLogCsvFormat);
         Run("Energía de Windows: mapeo de perfiles", WindowsPowerMapping);
+        Run("Actualizador: manifiesto v1 y comparación numérica de versiones", UpdateManifestAndVersion);
+        Run("Actualizador: rechaza campos y activos inválidos", UpdateManifestRejectsInvalid);
+        Run("Actualizador: descarga, verifica SHA-256 y reporta progreso", UpdateDownloadValid);
+        Run("Actualizador: descarga inválida no deja archivo final", UpdateDownloadRejectsInvalid);
+        Run("Actualizador: lector sigue redirecciones de GitHub y limita tamaño", UpdateFeedClientBehavior);
 
         Console.WriteLine();
         Console.WriteLine($"Resultado: {_passed} correctas, {_failed} fallidas.");
@@ -1152,6 +1163,310 @@ internal static class Program
 
     private static string Methods(IEnumerable<FirmwareCall> calls) => string.Join(",", calls.Select(c => c.Method));
 
+    private static void UpdateManifestAndVersion()
+    {
+        var installerBytes = Encoding.UTF8.GetBytes("contenido del instalador de prueba");
+        var manifest = UpdateManifestParser.Parse(BuildUpdateManifestJson("2.0.0", installerBytes));
+        Equal("2.0.0", manifest.VersionText, "versión del manifiesto");
+        Equal("v2.0.0", manifest.Tag, "etiqueta del manifiesto");
+        Equal("stable", manifest.Channel, "canal estable");
+        Equal(UpdateProtocol.AppId, manifest.AppId, "appId");
+        Equal((long)installerBytes.Length, manifest.Installer.Size, "tamaño del instalador");
+        Equal(Convert.ToHexString(SHA256.HashData(installerBytes)).ToLowerInvariant(),
+            manifest.Installer.Sha256, "SHA-256 del instalador");
+        Equal("https://github.com/" + UpdateProtocol.Repository +
+              "/releases/download/v2.0.0/Aorus15GThermal-Setup-2.0.0.exe",
+            manifest.Installer.Url, "URL del instalador");
+
+        Check(UpdateProtocol.IsNewer(new Version(2, 0, 0), new Version(1, 9, 9)), "2.0.0 > 1.9.9");
+        Check(UpdateProtocol.IsNewer(new Version(1, 10, 0), new Version(1, 9, 9)), "1.10.0 > 1.9.9");
+        Check(UpdateProtocol.IsNewer(new Version(1, 5, 10), new Version(1, 5, 9)), "1.5.10 > 1.5.9");
+        Check(!UpdateProtocol.IsNewer(new Version(1, 9, 9), new Version(1, 10, 0)), "1.9.9 no es mayor que 1.10.0");
+        Equal(0, UpdateProtocol.CompareVersions(new Version(1, 5, 0, 0), new Version(1, 5, 0)),
+            "1.5.0.0 equivale a 1.5.0");
+        Equal("1.5.0", UpdateProtocol.VersionText(new Version(1, 5, 0, 7)), "versión de visualización");
+        Check(UpdateProtocol.IsAllowedGitHubUri(new Uri(
+            "https://release-assets.githubusercontent.com/github-production-release-asset/x")),
+            "CDN de descargas de GitHub permitido");
+        Check(!UpdateProtocol.IsAllowedGitHubUri(new Uri("https://github.com.evil.example/x")),
+            "host parecido a GitHub rechazado");
+        Check(!UpdateProtocol.IsAllowedGitHubUri(new Uri("http://github.com/x")),
+            "HTTP rechazado");
+    }
+
+    private static void UpdateManifestRejectsInvalid()
+    {
+        var bytes = Encoding.UTF8.GetBytes("instalador");
+        var json = BuildUpdateManifestJson("2.0.0", bytes);
+
+        void Reject(Action<JsonObject> mutate, string label)
+        {
+            var bad = JsonNode.Parse(json)!.AsObject();
+            mutate(bad);
+            try
+            {
+                UpdateManifestParser.Parse(bad.ToJsonString());
+            }
+            catch (UpdateException)
+            {
+                return;
+            }
+            throw new Exception("Se aceptó un manifiesto inválido: " + label);
+        }
+
+        Reject(m => m["schemaVersion"] = 2, "schemaVersion 2");
+        Reject(m => m["appId"] = "OtraAplicacion", "appId ajeno");
+        Reject(m => m["channel"] = "beta", "canal no soportado");
+        Reject(m => m["version"] = "2.0", "versión sin parche");
+        Reject(m => m["version"] = "2.0.0-beta", "versión preliminar");
+        Reject(m => m["tag"] = "v2.0.1", "etiqueta que no coincide");
+        Reject(m => m["releasePage"] = "https://github.com/otro/repo/releases/tag/v2.0.0", "página ajena");
+        Reject(m => m["publishedAt"] = "2026-12-31", "fecha sin formato UTC");
+        Reject(m => m["assets"]!.AsObject().Remove("installer"), "falta el instalador");
+        Reject(m => m["assets"]!["portableZip"]!.AsObject().Remove("sha256"), "activo sin hash");
+        Reject(m => m["assets"]!["installer"]!["sha256"] = new string('A', 64), "SHA-256 en mayúsculas");
+        Reject(m => m["assets"]!["installer"]!["sha256"] = "1234", "SHA-256 corto");
+        Reject(m => m["assets"]!["installer"]!["fileName"] = "../malo.exe", "nombre con ruta");
+        Reject(m => m["assets"]!["installer"]!["fileName"] = "Aorus15GThermal-Setup-2.0.1.exe",
+            "nombre de otra versión");
+        Reject(m => m["assets"]!["installer"]!["url"] = "https://evil.example/instalador.exe",
+            "URL ajena");
+        Reject(m => m["assets"]!["installer"]!["url"] = "http://github.com/" +
+            UpdateProtocol.Repository + "/releases/download/v2.0.0/Aorus15GThermal-Setup-2.0.0.exe",
+            "URL HTTP");
+        Reject(m => m["assets"]!["installer"]!["size"] = 0, "tamaño cero");
+        Reject(m => m["assets"]!["installer"]!["size"] = UpdateProtocol.MaxAssetBytes + 1,
+            "tamaño excesivo");
+
+        var malformedRejected = false;
+        try
+        {
+            UpdateManifestParser.Parse("{");
+        }
+        catch (UpdateException)
+        {
+            malformedRejected = true;
+        }
+        Check(malformedRejected, "JSON truncado rechazado");
+    }
+
+    private static void UpdateDownloadValid()
+    {
+        var bytes = new byte[300_000];
+        new Random(1234).NextBytes(bytes);
+        var manifest = UpdateManifestParser.Parse(BuildUpdateManifestJson("2.0.0", bytes));
+        var handler = new FakeHttpHandler(request =>
+        {
+            if (request.Method == HttpMethod.Get && request.RequestUri == new Uri(manifest.Installer.Url))
+                return BytesResponse(bytes, "application/octet-stream");
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+        var directory = Path.Combine(Path.GetTempPath(), "Aorus15GThermalTests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var path = Path.Combine(directory, manifest.Installer.FileName);
+            var progress = new ProgressCollector<UpdateDownloadProgress>();
+            using var client = new HttpClient(handler);
+            var downloader = new UpdateDownloader(client);
+            downloader.DownloadAsync(manifest, path, progress).GetAwaiter().GetResult();
+
+            Check(File.Exists(path), "instalador descargado");
+            Equal((long)bytes.Length, new FileInfo(path).Length, "tamaño descargado");
+            Check(File.ReadAllBytes(path).SequenceEqual(bytes), "contenido descargado intacto");
+            Check(!File.Exists(path + ".part"), "no queda archivo .part");
+            Check(progress.Values.Count > 0, "se reportó progreso");
+            Equal((long)bytes.Length, progress.Values[^1].TotalBytes, "total informado");
+            Equal((long)bytes.Length, progress.Values[^1].BytesReceived, "bytes finales informados");
+            Equal(1d, progress.Values[^1].Fraction, "fracción final");
+            Check(handler.UserAgents.All(v => v.Contains("Aorus15GThermal-Updater", StringComparison.Ordinal)),
+                "User-Agent identificable");
+
+            Check(UpdateDownloader.VerifyFileAsync(
+                path, manifest.Installer.Size, manifest.Installer.Sha256).GetAwaiter().GetResult(),
+                "el archivo verificado pasa la comprobación");
+            var corrupted = File.ReadAllBytes(path);
+            corrupted[0] ^= 0x5A;
+            File.WriteAllBytes(path, corrupted);
+            Check(!UpdateDownloader.VerifyFileAsync(
+                path, manifest.Installer.Size, manifest.Installer.Sha256).GetAwaiter().GetResult(),
+                "un archivo alterado no pasa la comprobación");
+        }
+        finally
+        {
+            try { Directory.Delete(directory, recursive: true); } catch { }
+        }
+    }
+
+    private static void UpdateDownloadRejectsInvalid()
+    {
+        var bytes = new byte[50_000];
+        new Random(5678).NextBytes(bytes);
+        var validJson = BuildUpdateManifestJson("2.0.0", bytes);
+
+        void ExpectFailure(string manifestJson, Func<HttpResponseMessage> response, string label)
+        {
+            var manifest = UpdateManifestParser.Parse(manifestJson);
+            var directory = Path.Combine(
+                Path.GetTempPath(), "Aorus15GThermalTests-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            try
+            {
+                var path = Path.Combine(directory, manifest.Installer.FileName);
+                var handler = new FakeHttpHandler(_ => response());
+                using var client = new HttpClient(handler);
+                var downloader = new UpdateDownloader(client);
+                var rejected = false;
+                try
+                {
+                    downloader.DownloadAsync(manifest, path).GetAwaiter().GetResult();
+                }
+                catch (UpdateException)
+                {
+                    rejected = true;
+                }
+                Check(rejected, label + ": debía rechazarse");
+                Check(!File.Exists(path), label + ": no debe quedar archivo final");
+                Check(!File.Exists(path + ".part"), label + ": no debe quedar .part");
+            }
+            finally
+            {
+                try { Directory.Delete(directory, recursive: true); } catch { }
+            }
+        }
+
+        var wrongHash = JsonNode.Parse(validJson)!.AsObject();
+        wrongHash["assets"]!["installer"]!["sha256"] = new string('0', 64);
+        ExpectFailure(wrongHash.ToJsonString(), () => BytesResponse(bytes, "application/octet-stream"),
+            "hash incorrecto");
+
+        var wrongLength = JsonNode.Parse(validJson)!.AsObject();
+        ExpectFailure(wrongLength.ToJsonString(), () =>
+        {
+            var content = new ByteArrayContent(bytes);
+            content.Headers.ContentLength = bytes.Length + 1;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+        }, "Content-Length incorrecto");
+
+        var shorterManifest = JsonNode.Parse(validJson)!.AsObject();
+        shorterManifest["assets"]!["installer"]!["size"] = (long)bytes.Length - 1;
+        ExpectFailure(shorterManifest.ToJsonString(), () =>
+        {
+            var content = new StreamContent(new MemoryStream(bytes));
+            var response = new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+            response.Content.Headers.ContentLength = null;
+            return response;
+        }, "servidor envía más bytes de los declarados");
+    }
+
+    private static void UpdateFeedClientBehavior()
+    {
+        var bytes = Encoding.UTF8.GetBytes("instalador");
+        var json = BuildUpdateManifestJson("2.0.0", bytes);
+        var redirectTarget = "https://release-assets.githubusercontent.com/github-production-release-asset/prueba";
+        var handler = new FakeHttpHandler(request =>
+        {
+            if (request.RequestUri!.AbsoluteUri == UpdateProtocol.FeedUrl)
+                return new HttpResponseMessage(HttpStatusCode.Found)
+                {
+                    Headers = { Location = new Uri(redirectTarget) }
+                };
+            if (request.RequestUri.AbsoluteUri == redirectTarget)
+                return BytesResponse(Encoding.UTF8.GetBytes(json), "application/json");
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+        using (var client = new HttpClient(handler))
+        {
+            var feed = new UpdateFeedClient(client, timeout: TimeSpan.FromSeconds(2));
+            var manifest = feed.GetManifestAsync().GetAwaiter().GetResult();
+            Equal("2.0.0", manifest.VersionText, "manifiesto tras redirección");
+            Equal(2, handler.RequestUris.Count, "dos peticiones: feed y CDN");
+            Check(handler.UserAgents.Count == 2 &&
+                  handler.UserAgents.All(v => v.Contains("Aorus15GThermal-Updater", StringComparison.Ordinal)),
+                "User-Agent en todas las peticiones");
+            Check(handler.Accepts.All(v => v.Contains("application/json", StringComparison.Ordinal)),
+                "Accept JSON en las peticiones");
+        }
+
+        var badHost = new FakeHttpHandler(_ => new HttpResponseMessage(HttpStatusCode.Found)
+        {
+            Headers = { Location = new Uri("https://evil.example/update.json") }
+        });
+        using (var client = new HttpClient(badHost))
+        {
+            var feed = new UpdateFeedClient(client, timeout: TimeSpan.FromSeconds(2));
+            var rejected = false;
+            try
+            {
+                feed.GetManifestAsync().GetAwaiter().GetResult();
+            }
+            catch (UpdateException)
+            {
+                rejected = true;
+            }
+            Check(rejected, "redirección a host ajeno rechazada");
+            Equal(1, badHost.RequestUris.Count, "no se contacta con el host ajeno");
+        }
+
+        var oversized = new FakeHttpHandler(_ =>
+            BytesResponse(new byte[UpdateProtocol.MaxManifestBytes + 1], "application/json"));
+        using (var client = new HttpClient(oversized))
+        {
+            var feed = new UpdateFeedClient(client, timeout: TimeSpan.FromSeconds(2));
+            var rejected = false;
+            try
+            {
+                feed.GetManifestAsync().GetAwaiter().GetResult();
+            }
+            catch (UpdateException)
+            {
+                rejected = true;
+            }
+            Check(rejected, "manifiesto mayor que el límite rechazado");
+        }
+    }
+
+    private static string BuildUpdateManifestJson(string version, byte[] installerBytes)
+    {
+        var digest = Convert.ToHexString(SHA256.HashData(installerBytes)).ToLowerInvariant();
+        var tag = "v" + version;
+        var size = (long)installerBytes.Length;
+
+        JsonObject Asset(string fileName) => new()
+        {
+            ["fileName"] = fileName,
+            ["url"] = "https://github.com/" + UpdateProtocol.Repository +
+                      "/releases/download/" + tag + "/" + fileName,
+            ["size"] = size,
+            ["sha256"] = digest
+        };
+
+        var root = new JsonObject
+        {
+            ["schemaVersion"] = 1,
+            ["appId"] = UpdateProtocol.AppId,
+            ["version"] = version,
+            ["tag"] = tag,
+            ["channel"] = "stable",
+            ["publishedAt"] = "2026-12-31T12:00:00Z",
+            ["releasePage"] = "https://github.com/" + UpdateProtocol.Repository + "/releases/tag/" + tag,
+            ["assets"] = new JsonObject
+            {
+                ["installer"] = Asset("Aorus15GThermal-Setup-" + version + ".exe"),
+                ["portableZip"] = Asset("Aorus15GThermal-" + version + "-win-x64.zip"),
+                ["portableExe"] = Asset("Aorus15GThermal.exe")
+            }
+        };
+        return root.ToJsonString();
+    }
+
+    private static HttpResponseMessage BytesResponse(byte[] bytes, string mediaType)
+    {
+        var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new MediaTypeHeaderValue(mediaType);
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+    }
+
     private static void Run(string name, Action test)
     {
         try
@@ -1178,6 +1493,38 @@ internal static class Program
         if (!EqualityComparer<T>.Default.Equals(expected, actual))
             throw new Exception($"{message}: esperado «{expected}», obtenido «{actual}»");
     }
+}
+
+internal sealed class FakeHttpHandler : HttpMessageHandler
+{
+    private readonly Func<HttpRequestMessage, HttpResponseMessage> _responder;
+
+    public FakeHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) =>
+        _responder = responder;
+
+    public List<Uri> RequestUris { get; } = new();
+    public List<string> UserAgents { get; } = new();
+    public List<string> Accepts { get; } = new();
+
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        lock (RequestUris)
+        {
+            RequestUris.Add(request.RequestUri!);
+            UserAgents.Add(request.Headers.UserAgent.ToString());
+            Accepts.Add(string.Join(", ", request.Headers.Accept.Select(v => v.ToString())));
+        }
+        return Task.FromResult(_responder(request));
+    }
+}
+
+internal sealed class ProgressCollector<T> : IProgress<T>
+{
+    public List<T> Values { get; } = new();
+    public void Report(T value) => Values.Add(value);
 }
 
 internal sealed class FakeFirmware : IFirmware

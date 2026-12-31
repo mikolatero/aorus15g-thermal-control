@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/mikolatero/aorus15g-thermal-control/main/updates/update.schema.json",
   "title": "AORUS 15G Thermal Control · manifiesto de actualización",
-  "description": "Contrato v1 del activo update.json que se adjunta a cada release estable. La app 1.4.0 no incluye todavía un cliente de actualizaciones.",
+  "description": "Contrato v1 del activo update.json que se adjunta a cada release estable y que consume el actualizador integrado desde la app 1.5.0.",
   "type": "object",
   "additionalProperties": false,
   "required": [

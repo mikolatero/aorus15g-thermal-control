@@ -1,15 +1,12 @@
 # Autoactualizador basado en GitHub Releases
 
-## Estado en la versión 1.4.0
+## Estado en la versión 1.5.0
 
-La app **1.4.0 todavía no incluye un cliente de actualizaciones**: no consulta versiones, no descarga instaladores y no se reinicia sola. Lo que sí queda preparado en el repositorio y en la release es el contrato de datos y el proceso de publicación:
+La app **1.5.0 ya incluye el cliente de actualizaciones**. Comprueba la última release estable de este repositorio, descarga el instalador cuando hay una versión nueva y lo instala únicamente con confirmación del usuario, después de cerrar la app de forma ordenada y volver a abrirla.
 
-- `updates/update.schema.json` define el formato v1 del manifiesto.
-- `tools/New-UpdateManifest.ps1` genera `update.json` a partir de los artefactos reales de `dist\`.
-- `build.ps1` lo genera en cada compilación que incluya instalador, junto con `SHA256SUMS-1.4.0.txt`.
-- La release `v1.4.0` adjunta `update.json` como activo.
+Lo que se publica sigue siendo un único manifiesto por release, `update.json`, generado por `tools/New-UpdateManifest.ps1` y adjunto a la release. El contrato v1 está en [`updates/update.schema.json`](https://github.com/mikolatero/aorus15g-thermal-control/blob/main/updates/update.schema.json).
 
-Este documento es la especificación para implementar el cliente más adelante. No es una función disponible en la app actual.
+La app **no usa la API de GitHub** para consultar versiones ni guarda tokens: solo descarga el manifiesto y el instalador por HTTPS desde las URL fijas del repositorio.
 
 ## Fuente de verdad
 
@@ -21,37 +18,75 @@ https://github.com/mikolatero/aorus15g-thermal-control/releases/latest/download/
 
 `latest` ignora borradores y versiones preliminares. Por tanto, una release debe publicarse como estable, con el manifiesto y todos los activos ya adjuntos, antes de considerarla disponible para actualización.
 
-El manifiesto es la fuente principal. La API de GitHub puede servir para depuración o para mostrar la página de la release, pero no es necesaria para consultar actualizaciones: la API sin autenticación tiene un límite de peticiones por hora y añade una dependencia que el activo estático evita. El cliente no debe usar tokens ni credenciales de GitHub.
+El repositorio, la URL del manifiesto y los nombres de los activos están fijados en código. El cliente no acepta un origen arbitrario.
 
-## Formato
+## Comportamiento del cliente
 
-El JSON Schema está en [`updates/update.schema.json`](https://github.com/mikolatero/aorus15g-thermal-control/blob/main/updates/update.schema.json). Ejemplo estructural de `update.json`; los tamaños son orientativos y los hashes están rellenos con ceros, porque los valores reales los calcula el generador sobre los artefactos finales:
+### Comprobación
+
+- Se consulta al arrancar, cuando la interfaz y el control térmico ya están listos, y como máximo una vez cada 24 horas. Un temporizador interno revisa cada hora si vuelve a tocar; no consulta GitHub cada hora.
+- La tarjeta **Actualizaciones** de **Sistema** permite hacer una comprobación manual con **Buscar actualizaciones**.
+- La opción **Automática** de esa tarjeta se guarda en `settings.json` (formato de ajustes v5). Desactivarla impide las comprobaciones automáticas, pero no las manuales.
+- La comprobación no bloquea el control térmico ni la interfaz. El lector tiene un tiempo de espera de 20 segundos y un límite de 256 KiB para el manifiesto.
+- Se compara la versión instalada, obtenida del ensamblado, con `version` del manifiesto usando mayor, menor y parche como números. Solo se ofrece una versión estrictamente mayor. El canal del contrato es `stable`.
+- Un fallo de red, timeout, HTTP 403/429/5xx o un manifiesto inválido no afecta al control de ventiladores. En una comprobación automática se registra en el log y se muestra en la tarjeta sin interrumpir con avisos; en una manual se muestra el error.
+- La fecha del último intento queda en `settings.json` para no repetir la comprobación automática en cada arranque.
+- La **versión 1.5.0 mostrará “Estás al día”** mientras no exista una release estable posterior a 1.5.0. Para ver una oferta real de actualización debe publicarse primero una versión superior.
+
+### Descarga y verificación
+
+- Solo se descarga el activo `installer` del manifiesto. Los bloques `portableZip` y `portableExe` se validan, pero no se descargan ni se ejecutan.
+- Se rechaza cualquier versión de esquema distinta de 1, una app o canal que no sean los esperados, una etiqueta que no coincida con la versión, nombres de archivo distintos de los esperados, URL que no sean exactamente las de descarga del repositorio, tamaños de activo superiores a 256 MiB y hashes que no sean 64 caracteres hexadecimales en minúsculas.
+- Las peticiones y sus redirecciones deben ser HTTPS y apuntar a `github.com` o a dominios de `githubusercontent.com`; se rechazan usuarios en la URL, puertos alternativos y más de cinco redirecciones.
+- El instalador se escribe primero como `.part` en `%ProgramData%\Aorus15GThermal\Updates\<version>\`. Se cuentan los bytes, se comprueba el tamaño y se calcula el SHA-256 durante la descarga. Solo si todo coincide se mueve al nombre final; si no, se elimina el `.part` y no se ejecuta nada.
+- La carpeta `Updates` se restringe a **Administradores y SYSTEM** cuando la app se ejecuta elevada. Los usuarios estándar no deben poder sustituir el instalador entre la verificación y la ejecución.
+- Si una comprobación posterior encuentra un instalador ya descargado con el tamaño y el SHA-256 correctos, queda listo para instalar sin volver a descargarlo.
+- La app **no instala en cuanto descubre una versión**: hace falta pulsar **Descargar** y después **Instalar y reiniciar**, y aceptar la confirmación. Una descarga o instalación iniciada no se lanza como administrador sin control del usuario.
+- En una copia **portátil** (ZIP sin desinstalador) se permite consultar si hay una versión nueva, pero no se descarga ni se instala en caliente. El botón **Ver release** abre la página de la release para actualizar manualmente.
+- En **modo demo** no se consulta GitHub ni se instala nada; la tarjeta muestra que está desactivado.
+
+### Instalación y reinicio
+
+1. **Instalar y reiniciar** pide confirmación indicando la versión que se va a instalar. Si hay un **test térmico** o una **calibración** activos, la app pide detenerlos antes; no se instala mientras estén en curso.
+2. La app comprueba de nuevo el SHA-256 del instalador y busca el ayudante `Aorus15GThermal.Updater.exe` junto al ejecutable instalado. Lo copia a `%ProgramData%\Aorus15GThermal\Updates\` y verifica su copia.
+3. Lanza el ayudante con el instalador, el SHA-256 esperado, la versión, el PID de la app y la ruta de la app. Después llama al cierre normal: se cancela el máximo temporal, se restauran el perfil **Normal** y el modo de energía enlazado, se cierra el CSV y se libera la instancia única.
+4. El ayudante espera a que el proceso de la app termine (hasta 90 segundos), comprueba otra vez el SHA-256 del instalador y ejecuta el instalador con `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-`. El instalador de Inno Setup conserva el `AppId`, los ajustes, logs y CSV de `ProgramData`, y la tarea programada de inicio con Windows.
+5. Si el instalador termina con código 0, el ayudante borra el instalador temporal y abre la app instalada. El instalador actual usa `skipifsilent`, así que no duplica el arranque.
+6. Si el instalador falla, el hash no coincide o el usuario cancela el UAC, el ayudante muestra el motivo, conserva el instalador para diagnóstico cuando procede y vuelve a abrir la versión anterior. Si la app no se cerró a tiempo, la actualización se cancela sin ejecutar el instalador.
+7. El ayudante registra su actividad en `%ProgramData%\Aorus15GThermal\logs\updater.log`; Inno Setup escribe su propio registro en `install-<version>.log`.
+8. El proceso de ayuda solo se usa en copias instaladas. No se sobrescriben los archivos de un ZIP portátil.
+
+El instalador y el ejecutable **no están firmados con Authenticode**. El SHA-256 del manifiesto detecta descargas corruptas o incompletas, pero no autentica frente a un compromiso de la cuenta del repositorio: quien pueda publicar una release puede cambiar a la vez el instalador y su hash. Para una actualización automática con garantías de origen habría que firmar el instalador, verificar esa firma antes de ejecutarlo y, preferiblemente, firmar también el manifiesto. Mientras no exista firma, la instalación siempre requiere confirmación explícita.
+
+## Formato de `update.json`
+
+Ejemplo estructural con hashes de relleno; los valores reales los calcula el generador sobre los artefactos finales:
 
 ```json
 {
   "schemaVersion": 1,
   "appId": "Aorus15GThermal",
-  "version": "1.4.0",
-  "tag": "v1.4.0",
+  "version": "1.5.0",
+  "tag": "v1.5.0",
   "channel": "stable",
-  "publishedAt": "2026-12-31T13:30:00Z",
-  "releasePage": "https://github.com/mikolatero/aorus15g-thermal-control/releases/tag/v1.4.0",
+  "publishedAt": "2026-12-31T13:00:00Z",
+  "releasePage": "https://github.com/mikolatero/aorus15g-thermal-control/releases/tag/v1.5.0",
   "assets": {
     "installer": {
-      "fileName": "Aorus15GThermal-Setup-1.4.0.exe",
-      "url": "https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.4.0/Aorus15GThermal-Setup-1.4.0.exe",
-      "size": 63553675,
+      "fileName": "Aorus15GThermal-Setup-1.5.0.exe",
+      "url": "https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.5.0/Aorus15GThermal-Setup-1.5.0.exe",
+      "size": 63593080,
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
     },
     "portableZip": {
-      "fileName": "Aorus15GThermal-1.4.0-win-x64.zip",
-      "url": "https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.4.0/Aorus15GThermal-1.4.0-win-x64.zip",
-      "size": 63267862,
+      "fileName": "Aorus15GThermal-1.5.0-win-x64.zip",
+      "url": "https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.5.0/Aorus15GThermal-1.5.0-win-x64.zip",
+      "size": 63314128,
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
     },
     "portableExe": {
       "fileName": "Aorus15GThermal.exe",
-      "url": "https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.4.0/Aorus15GThermal.exe",
+      "url": "https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.5.0/Aorus15GThermal.exe",
       "size": 68316012,
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
     }
@@ -59,84 +94,40 @@ El JSON Schema está en [`updates/update.schema.json`](https://github.com/mikola
 }
 ```
 
-El cliente solo necesita el bloque `installer` para actualizar; los otros dos describen los activos de descarga manual.
+Los tamaños son orientativos y los hashes son de relleno; el generador escribe los valores reales. Los campos desconocidos se ignoran, pero una `schemaVersion` no soportada se rechaza. `update.json` no contiene notas de release: **Ver release** abre la página de la release en GitHub.
 
-## Invariantes que debe comprobar el cliente
+## Implementación en el repositorio
 
-El cliente no debe confiar en que un JSON válido baste. Antes de usarlo debe comprobar:
+- `src\Aorus15GThermal.Core\UpdateProtocol.cs`: repositorio, URL fija, límites, versiones, nombres de activos y hosts permitidos.
+- `src\Aorus15GThermal.Core\UpdateManifest.cs`: modelos y lector estricto del manifiesto v1.
+- `src\Aorus15GThermal.Core\UpdateFeedClient.cs`: descarga del manifiesto, redirecciones controladas y límite de tamaño.
+- `src\Aorus15GThermal.Core\UpdateDownloader.cs`: descarga a `.part`, progreso, tamaño, SHA-256 y verificación de archivos ya descargados.
+- `src\Aorus15GThermal\UpdateManager.cs`: estado de la operación, detección de copia instalada, carpeta restringida, reutilización del instalador y lanzamiento del ayudante.
+- `src\Aorus15GThermal.Updater\Program.cs`: ayudante pequeño compilado con `csc.exe` de .NET Framework 4.x; se incluye dentro del instalador y del ZIP.
+- `src\Aorus15GThermal\Views\SystemView.cs`: tarjeta **Actualizaciones**, progreso, botones y opción **Automática**.
+- `tests\Aorus15GThermal.Tests`: manifiesto, comparación de versiones, descarga, hash, redirecciones y límites.
+- `tests\Aorus15GThermal.AppTests`: detección de copia instalada, comprobación simulada, descarga verificada, reutilización del instalador y rechazo en copia portátil.
 
-1. La URL inicial es exactamente la URL fija del repositorio y usa HTTPS. Las redirecciones solo pueden llevar a hosts de descarga de GitHub por HTTPS.
-2. `schemaVersion` es `1`; si es mayor, se rechaza el manifiesto hasta que la app sepa interpretarlo.
-3. `appId` es `Aorus15GThermal` y `channel` es `stable`.
-4. `version` tiene la forma `X.Y.Z` sin prefijos y `tag` es exactamente `v` + `version`. La versión se compara numéricamente (mayor, menor y parche), nunca como texto.
-5. `tag` y los nombres de archivo no contienen separadores de ruta ni `..`. Para una versión dada, los nombres esperados son:
-   - `Aorus15GThermal-Setup-<version>.exe`
-   - `Aorus15GThermal-<version>-win-x64.zip`
-   - `Aorus15GThermal.exe`
-6. Cada `url` empieza por `https://github.com/mikolatero/aorus15g-thermal-control/releases/download/<tag>/` y termina con exactamente su `fileName`.
-7. Cada `size` es un entero positivo razonable y cada `sha256` son 64 caracteres hexadecimales en minúsculas.
-8. El manifiesto no supera un límite de tamaño prudente (por ejemplo, 256 KiB) y la respuesta HTTP es 200. Un 304 reutiliza la copia en caché previamente validada.
-
-Conviene ignorar campos futuros desconocidos del JSON, pero rechazar cualquier `schemaVersion` no soportada. El generador actual escribe únicamente los campos del esquema v1 y falla si falta el instalador, el ZIP o el ejecutable.
-
-## Flujo recomendado para el cliente
-
-### Comprobación
-
-- Consultar al arrancar, cuando la UI y el control térmico ya estén listos, y después como máximo una vez cada 24 horas. Añadir una acción manual **Buscar actualizaciones** en **Sistema**.
-- No bloquear el hilo de control térmico ni la interfaz durante la petición. Usar un tiempo de espera total corto (por ejemplo, 15–20 s) y tratar 403, 429, 5xx, timeouts y JSON inválido como “no se pudo comprobar”, sin afectar al control de ventiladores.
-- Enviar un `User-Agent` identificable, aceptar compresión si se desea y respetar `Cache-Control`/`ETag` cuando existan.
-- Obtener la versión instalada del propio ensamblado (no de un texto fijo de la interfaz) y aplicar la actualización solo si la versión del manifiesto es estrictamente mayor que la instalada.
-- Ignorar versiones preliminares. Este contrato solo define el canal `stable`; un canal beta requeriría su propia URL y reglas explícitas.
-- Registrar internamente el resultado, pero no mostrar un error molesto al usuario si simplemente no hay conexión.
-
-### Descarga y verificación
-
-- Descargar únicamente el bloque `installer`, a una carpeta de trabajo con control de acceso restringido a administradores y SYSTEM. No ejecutar ni extraer los otros activos.
-- Usar un nombre de archivo generado a partir de datos validados, nunca una ruta recibida sin sanear. Escribir primero en un archivo `.part` y renombrarlo solo al completar.
-- Limitar el tamaño máximo aceptado (por ejemplo, 256 MiB), contar los bytes recibidos y comparar tanto el tamaño como el SHA-256 con el manifiesto antes de ejecutar nada. Si hay discrepancia, borrar el archivo y abortar.
-- Comprobar el hash de nuevo justo antes de lanzar el instalador. El archivo descargado y el ejecutable del instalador no deben estar en una carpeta escribible por un usuario estándar.
-- No instalar nunca en silencio ni sin consentimiento explícito. La opción predeterminada debe ser instalar al salir o más tarde; el usuario tiene que poder rechazar o posponer la actualización.
-
-### Instalación
-
-1. No ofrecer reiniciar mientras haya un **test térmico** o una **calibración** en curso. Cancelarlos de forma ordenada antes de continuar.
-2. Cerrar la app por su ruta normal para que restaure el perfil **Normal** y el modo de energía enlazado, cierre el CSV y libere el mutex de instancia única. No usar una terminación forzada.
-3. Lanzar el instalador con UAC. El cliente no debe intentar saltarse el control de cuentas de usuario. Si el usuario cancela, no se cambia nada.
-4. Es recomendable separar la instalación en un pequeño proceso ayudante que sobreviva al cierre de la app: lanzar `Aorus15GThermal-Setup-<version>.exe` con `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-`, esperar el código de salida y volver a abrir la app desde la ruta instalada. El instalador actual tiene el lanzamiento posterior marcado con `skipifsilent`, así que no duplica el arranque.
-5. Si el instalador termina con error, conservar el archivo para diagnóstico, mostrar el código y ofrecer la página de la release para instalarlo manualmente.
-6. Tras una instalación correcta, limpiar el archivo temporal y comprobar la nueva versión al arrancar.
-
-El `AppId` de Inno Setup es estable, por lo que una versión nueva instala sobre la anterior. Se conservan los ajustes, logs y CSV de `%ProgramData%\Aorus15GThermal` y la tarea programada del inicio con Windows. El cliente de actualización solo debe actuar sobre una copia instalada por el instalador; no debe sustituir en caliente un ZIP portátil ni archivos de una carpeta elegida por el usuario. Para una copia portátil, ofrecer la descarga de la release y explicar que debe instalar o reemplazar manualmente.
-
-## Seguridad y confianza
-
-- El repositorio y la descarga son públicos y de solo lectura para el cliente. No se guarda ningún token de GitHub en la app.
-- La conexión debe usar TLS con validación de certificado; rechazar `http://`, hosts distintos de los de GitHub y rutas construidas con datos sin validar.
-- El SHA-256 del manifiesto detecta descargas corruptas o incompletas, pero **no autentica frente a un compromiso de la cuenta del repositorio**: quien pueda publicar una release puede cambiar a la vez el instalador y su hash. Para una actualización automática con garantías de origen hay que firmar el instalador (Authenticode) y verificar la firma antes de ejecutarlo, idealmente junto con un manifiesto firmado. La 1.4.0 no está firmada.
-- Mientras no exista firma, el cliente debe seguir pidiendo confirmación y mostrar la versión y la página de la release. No debe habilitarse una instalación completamente desatendida.
-- Las releases deben publicarse como estables y completas. No se debe reutilizar una etiqueta ya publicada para cambiar sus binarios: una release inmutable evita que el manifiesto deje de coincidir con los activos.
-
-## Qué faltaría para implementarlo
-
-1. En el núcleo: modelos y lectura del manifiesto, comparación de versiones y validación estricta, con pruebas de manifiestos válidos, incompletos, con hash incorrecto, URL ajena y versión mal formada.
-2. En la app: servicio de comprobación en segundo plano, caché diaria y pantalla o sección en **Sistema** con las acciones buscar, descargar, instalar más tarde y ver notas.
-3. Un ayudante de actualización o una secuencia equivalente que cierre la app de forma ordenada, verifique el hash de nuevo, ejecute el instalador con UAC y relance la versión instalada.
-4. Firmar el instalador y decidir si se firma también el manifiesto antes de habilitar la instalación automática.
-5. Probar el recorrido completo con una release de prueba de versión superior en un repositorio de staging o mediante un servidor local de pruebas, y después en el AORUS físico, incluyendo cancelación de UAC, error de hash, pérdida de red y actualización con la tarea de inicio activa.
+`build.ps1` lee la versión del `.csproj`, compila el ayudante, crea el ZIP y el instalador, genera `update.json` y `SHA256SUMS-<version>.txt`. El instalador incluye el ayudante y, al desinstalar la variante real, elimina `%ProgramData%\Aorus15GThermal\Updates`. Si no se encuentra `csc.exe` de .NET Framework 4.x o `ISCC.exe` de Inno Setup 6, el build se detiene o avisa según el caso.
 
 ## Procedimiento para una release futura
 
-1. Actualizar la versión en `src\Aorus15GThermal\Aorus15GThermal.csproj`, `app.manifest`, la etiqueta visible de `MainForm.cs`, `installer\Aorus15GThermal.iss`, este documento, README y el manual.
-2. Ejecutar `build.ps1` con el SDK de .NET 8 y, para el instalador, con `ISCC.exe` de Inno Setup 6 disponible. Deben pasar todas las pruebas.
+1. Actualizar la versión en `src\Aorus15GThermal\Aorus15GThermal.csproj`, `app.manifest`, `src\Aorus15GThermal.Updater\Program.cs` (atributos de ensamblado), `installer\Aorus15GThermal.iss` y este documento. `MainForm` y `build.ps1` toman la versión del proyecto.
+2. Ejecutar `build.ps1` con el SDK de .NET 8, `csc.exe` de .NET Framework 4.x e `ISCC.exe` de Inno Setup 6. Deben pasar todas las pruebas y la compilación del ayudante.
 3. Crear la etiqueta `vX.Y.Z` y una release en modo borrador.
-4. Adjuntar a la release: `Aorus15GThermal-Setup-X.Y.Z.exe`, `Aorus15GThermal-X.Y.Z-win-x64.zip`, `Aorus15GThermal.exe`, `update.json` y `SHA256SUMS-X.Y.Z.txt`. El manifiesto debe haberse generado para esas versiones exactas de los activos.
-5. Verificar la lista de activos, los hashes y el manifiesto descargado; después publicar la release como estable, no como borrador ni preliminar.
-6. Comprobar que la URL fija de `update.json` devuelve el manifiesto nuevo y que apunta al instalador correcto. Solo entonces está lista para que la consulte un cliente.
+4. Adjuntar a la release: `Aorus15GThermal-Setup-X.Y.Z.exe`, `Aorus15GThermal-X.Y.Z-win-x64.zip`, `Aorus15GThermal.exe`, `update.json` y `SHA256SUMS-X.Y.Z.txt`. El manifiesto se genera para esas versiones exactas.
+5. Verificar activos, hashes, digest de GitHub y que `update.json` descargado coincide con el local; después publicar la release como estable, no como borrador ni preliminar.
+6. Comprobar que la URL fija de `update.json` devuelve el manifiesto nuevo y que apunta al instalador correcto. Solo entonces está lista para que la consulte una app 1.5.0 o posterior.
 
 El generador puede ejecutarse por separado:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\New-UpdateManifest.ps1 `
-  -Version 1.4.0 -DistDirectory dist
+  -Version 1.5.0 -DistDirectory dist
 ```
+
+## Verificación realizada y pendiente
+
+- Probadas la lógica y la integración con HTTP simulado para manifiestos válidos e inválidos, redirecciones permitidas y rechazadas, límite de tamaño, descarga con SHA-256 correcto e incorrecto, archivo `.part` limpio, reutilización del instalador y rechazo en copia portátil.
+- El ayudante se probó con un instalador simulado y con el instalador real 1.5.0 en variante sin elevación: esperó al proceso padre, verificó el hash, instaló en la carpeta de prueba, relanzó una app de prueba y el desinstalador dejó la instalación de prueba limpia.
+- **Pendiente en un equipo con elevación interactiva**: ejecutar el ciclo completo desde la interfaz de una copia instalada en `C:\Program Files`, lanzar el instalador final con UAC real, actualizar desde una release estable superior (por ejemplo, 1.5.0 → 1.5.1), comprobar la restauración de Normal y energía al cerrar, y verificar el reinicio automático tras la instalación. También queda pendiente la validación final en el AORUS físico.

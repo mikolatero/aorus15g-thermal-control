@@ -39,7 +39,7 @@ public sealed class MainForm : Form
         "Perfiles por energía o juego, bandeja del sistema y temporizador.",
         "Test de salud térmica con detección de limitación y exportación CSV.",
         "Estado de WMI, sensores, registro y herramientas de soporte.",
-        "HUD, inicio con Windows, modo de energía y registro térmico continuo."
+        "HUD, inicio con Windows, energía, registro térmico y actualizaciones."
     };
 
     private readonly ThermalController _controller;
@@ -73,6 +73,8 @@ public sealed class MainForm : Form
     private readonly ThermalTestView _thermalTestView;
     private readonly DiagnosticsView _diagnostics;
     private readonly SystemView _systemView;
+    private readonly UpdateManager _updates;
+    private readonly System.Windows.Forms.Timer _updateTimer;
     private readonly ThermalSessionLogger _thermalLogger;
     private readonly WindowsPowerModeController _powerMode = new();
     private readonly Control[] _pages;
@@ -116,6 +118,7 @@ public sealed class MainForm : Form
     public ThermalSessionLogger ThermalLogger => _thermalLogger;
     public HudForm? HudWindow => _hud;
     public bool IsWindowsPowerModeAvailable => !_demo && _powerMode.IsAvailable;
+    public UpdateStatus GetUpdateStatus() => _updates.Status;
 
     public MainForm(
         ThermalController controller,
@@ -123,13 +126,17 @@ public sealed class MainForm : Form
         FileLog fileLog,
         bool demo,
         WindowsSensorFeed? windowsFeed,
-        bool startInTray = false)
+        bool startInTray = false,
+        UpdateManager? updates = null)
     {
         _controller = controller;
         _settingsStore = settingsStore;
         _fileLog = fileLog;
         _demo = demo;
         _startInTray = startInTray;
+        _updates = updates ?? new UpdateManager(_fileLog, _demo);
+        _updateTimer = new System.Windows.Forms.Timer { Interval = (int)TimeSpan.FromHours(1).TotalMilliseconds };
+        _updateTimer.Tick += async (_, _) => await MaybeAutoCheckForUpdatesAsync();
         WindowsFeed = windowsFeed;
         _thermalLogger = new ThermalSessionLogger(_settingsStore.LogDirectory);
         _thermalLogger.Enabled = _controller.SnapshotSettings().ThermalLoggingEnabled;
@@ -241,7 +248,10 @@ public sealed class MainForm : Form
         lineLabels[2].SetBounds(14, 75, 168, 19);
         lineLabels[3].SetBounds(14, 94, 168, 19);
 
-        _versionLabel = SidebarLabel("v1.4.0 · WMI ACPI", Theme.Font(8f), Theme.Faint);
+        _versionLabel = SidebarLabel(
+            $"v{UpdateProtocol.VersionText(_updates.CurrentVersion)} · WMI ACPI",
+            Theme.Font(8f),
+            Theme.Faint);
         _demoLabel = SidebarLabel(_demo ? "MODO SIMULACIÓN" : string.Empty, Theme.Font(8f, FontStyle.Bold), Theme.Amber);
 
         _pageTitle = new Label
@@ -320,6 +330,7 @@ public sealed class MainForm : Form
         _controller.StateChanged += OnControllerStateChanged;
         _controller.TemporaryMaxExpired += OnTemporaryMaxExpired;
         _controller.CurveCalibrationUpdated += OnCurveCalibrationUpdated;
+        _updates.StatusChanged += OnUpdateStatusChanged;
 
         _wmiPill.Text = _demo ? "SIMULACIÓN" : "Iniciando…";
         SetPill(_wmiPill, _wmiPill.Text, _demo ? Theme.Amber : Theme.Muted);
@@ -401,6 +412,8 @@ public sealed class MainForm : Form
             UpdateAllFromState(_controller.State);
             if (_controller.SnapshotSettings().ShowHud) SetHudEnabled(true, persist: false);
             ApplyWindowsPowerLink(_controller.State, force: true);
+            _updateTimer.Start();
+            _ = MaybeAutoCheckForUpdatesAsync();
         }
     }
 
@@ -512,6 +525,205 @@ public sealed class MainForm : Form
             };
             _trayIcon.ShowBalloonTip(4000, "AORUS 15G · Thermal Control", text, icon);
         }
+    }
+
+    public async Task CheckForUpdatesAsync(bool manual)
+    {
+        if (_closing || _demo) return;
+        if (_updates.IsBusy)
+        {
+            if (manual)
+                ShowToast("Ya hay una operación de actualización en curso.", LogLevel.Info);
+            return;
+        }
+        try
+        {
+            var result = await _updates.CheckAsync();
+            if (!result.Attempted) return;
+
+            _controller.UpdateLastUpdateCheckUtc(DateTime.UtcNow);
+            PersistSettings();
+            if (!IsDisposed) _systemView.RefreshUpdates();
+
+            var status = result.Status;
+            if (status.Phase == UpdatePhase.Available)
+            {
+                ShowToast(
+                    $"Nueva versión v{status.Manifest?.VersionText} disponible. Revísala en Sistema.",
+                    LogLevel.Info);
+            }
+            else if (status.Phase == UpdatePhase.ReadyToInstall)
+            {
+                ShowToast(
+                    $"La actualización v{status.Manifest?.VersionText} ya está descargada y lista para instalar.",
+                    LogLevel.Info);
+            }
+            else if (status.Phase == UpdatePhase.UpToDate && manual)
+            {
+                ShowToast($"Estás al día · v{status.CurrentVersionText}.", LogLevel.Success);
+            }
+            else if (status.Phase == UpdatePhase.Error && manual)
+            {
+                ShowToast(
+                    "No se pudo comprobar la actualización: " + (status.Error ?? "error de red."),
+                    LogLevel.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            _fileLog.Write("WARN", "Actualizaciones: " + ex.Message);
+            if (manual)
+                ShowToast("No se pudo comprobar la actualización: " + ex.Message, LogLevel.Warning);
+        }
+    }
+
+    private async Task MaybeAutoCheckForUpdatesAsync()
+    {
+        if (_demo || _closing || _updates.IsBusy) return;
+        try
+        {
+            var settings = _controller.SnapshotSettings();
+            if (!settings.AutoUpdateCheckEnabled) return;
+            var now = DateTime.UtcNow;
+            if (settings.LastUpdateCheckUtc is DateTime lastCheck)
+            {
+                var lastUtc = lastCheck.Kind == DateTimeKind.Utc ? lastCheck : lastCheck.ToUniversalTime();
+                if (lastUtc <= now.AddMinutes(5) && now - lastUtc < UpdateProtocol.AutoCheckInterval)
+                    return;
+            }
+            await CheckForUpdatesAsync(manual: false);
+        }
+        catch (Exception ex)
+        {
+            _fileLog.Write("WARN", "Actualizaciones: comprobación automática: " + ex.Message);
+        }
+    }
+
+    public async Task DownloadUpdateAsync()
+    {
+        if (_demo || _closing || _updates.IsBusy) return;
+        var status = _updates.Status;
+        if (status.Phase != UpdatePhase.Available || !status.IsInstalledCopy) return;
+        try
+        {
+            var ok = await _updates.DownloadAsync();
+            if (ok)
+            {
+                ShowToast(
+                    "Actualización descargada y verificada. Pulsa Instalar y reiniciar.",
+                    LogLevel.Success);
+            }
+            else if (status.Phase == UpdatePhase.Available &&
+                     _updates.Status.Error is string error)
+            {
+                ShowToast("No se pudo descargar la actualización: " + error, LogLevel.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            _fileLog.Write("ERROR", "Actualizaciones: descarga: " + ex.Message);
+            ShowToast("No se pudo descargar la actualización: " + ex.Message, LogLevel.Error);
+        }
+        if (!IsDisposed) _systemView.RefreshUpdates();
+    }
+
+    public async Task InstallUpdateAsync()
+    {
+        if (_demo || _closing || _busy || _updates.IsBusy) return;
+        var status = _updates.Status;
+        if (status.Phase != UpdatePhase.ReadyToInstall || status.Manifest is null) return;
+        if (_controller.IsThermalTestActive || _controller.IsCurveCalibrationActive)
+        {
+            ShowToast(
+                "Detén el test térmico o la calibración antes de instalar una actualización.",
+                LogLevel.Warning);
+            return;
+        }
+        if (!status.IsInstalledCopy)
+        {
+            ShowToast(
+                "Esta copia es portátil. Descarga la release y ejecuta el instalador manualmente.",
+                LogLevel.Info);
+            return;
+        }
+
+        var version = status.Manifest.VersionText;
+        var choice = MessageBox.Show(
+            this,
+            $"Se cerrará la aplicación, se instalará la versión {version} y se volverá a abrir automáticamente.\n\n" +
+            "Antes de cerrar se restaurará el perfil Normal y el modo de energía original. " +
+            "Los ajustes, registros y CSV se conservan.\n\n¿Quieres instalar la actualización ahora?",
+            "Instalar actualización",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2);
+        if (choice != DialogResult.Yes) return;
+
+        _busy = true;
+        try
+        {
+            var applicationPath = Environment.ProcessPath;
+            if (string.IsNullOrWhiteSpace(applicationPath))
+            {
+                _busy = false;
+                ShowToast("No se pudo determinar la ruta de la aplicación.", LogLevel.Error);
+                return;
+            }
+
+            var launch = await _updates.LaunchInstallerAsync(Environment.ProcessId, applicationPath);
+            if (!launch.Success)
+            {
+                _busy = false;
+                ShowToast("No se pudo iniciar la actualización: " + launch.Message, LogLevel.Error);
+                if (!IsDisposed) _systemView.RefreshUpdates();
+                return;
+            }
+
+            _fileLog.Write("INFO", $"Actualizaciones: instalando v{version}; cerrando la aplicación.");
+            _forceExit = true;
+            Close();
+        }
+        catch (Exception ex)
+        {
+            _busy = false;
+            _fileLog.Write("ERROR", "Actualizaciones: instalación: " + ex.Message);
+            ShowToast("No se pudo iniciar la actualización: " + ex.Message, LogLevel.Error);
+            if (!IsDisposed) _systemView.RefreshUpdates();
+        }
+    }
+
+    public void SetAutoUpdateCheckEnabled(bool enabled)
+    {
+        if (_closing) return;
+        _controller.UpdateAutoUpdateCheckEnabled(enabled);
+        PersistSettings();
+        if (!IsDisposed) _systemView.RefreshUpdates();
+        if (enabled && !_demo) _ = MaybeAutoCheckForUpdatesAsync();
+    }
+
+    public void OpenUpdateReleasePage()
+    {
+        var uri = _updates.Status.Manifest?.ReleasePage ?? UpdateProtocol.ReleasesLatestUrl;
+        try
+        {
+            Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            _fileLog.Write("WARN", "No se pudo abrir la página de la release: " + ex.Message);
+            ShowToast("No se pudo abrir la página de la release: " + ex.Message, LogLevel.Warning);
+        }
+    }
+
+    private void OnUpdateStatusChanged(UpdateStatus status)
+    {
+        if (IsDisposed || !IsHandleCreated) return;
+        if (InvokeRequired)
+        {
+            try { BeginInvoke(new Action<UpdateStatus>(OnUpdateStatusChanged), status); } catch { }
+            return;
+        }
+        if (!IsDisposed) _systemView.RefreshUpdates();
     }
 
     public void UpdateAutomationFromView(
@@ -1418,9 +1630,13 @@ public sealed class MainForm : Form
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
+        try { _updates.StatusChanged -= OnUpdateStatusChanged; } catch { }
         try { _controller.TemporaryMaxExpired -= OnTemporaryMaxExpired; } catch { }
         try { _controller.CurveCalibrationUpdated -= OnCurveCalibrationUpdated; } catch { }
         _fnF1Hotkey.Unregister();
+        _updateTimer.Stop();
+        _updateTimer.Dispose();
+        _updates.Dispose();
         _thermalLoad.Dispose();
         _calibrationLoad.Dispose();
         _thermalLogger.Dispose();

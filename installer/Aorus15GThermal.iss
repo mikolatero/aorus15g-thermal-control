@@ -1,5 +1,5 @@
 #define MyAppName "AORUS 15G Thermal Control"
-#define MyAppVersion "1.4.0"
+#define MyAppVersion "1.5.0"
 #define MyAppPublisher "Proyecto independiente"
 #define MyAppExeName "Aorus15GThermal.exe"
 #define MyAppGuid "{{7FA25B98-1DED-4021-8937-536AF36C43B2}"
@@ -18,7 +18,7 @@
   #define MyPrivileges "admin"
   #define MyDefaultDir "{autopf}\Aorus15GThermal"
   #define MyOutputDir "..\dist"
-  #define MyOutputBaseFilename "Aorus15GThermal-Setup-1.4.0"
+  #define MyOutputBaseFilename "Aorus15GThermal-Setup-1.5.0"
   #define MyMutex "Local\Aorus15GThermal_SingleInstance"
 #endif
 
@@ -49,7 +49,7 @@ CloseApplications=yes
 RestartApplications=no
 AppMutex={#MyMutex}
 SetupLogging=yes
-VersionInfoVersion=1.4.0.0
+VersionInfoVersion=1.5.0.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription=Instalador de AORUS 15G Thermal Control
 VersionInfoProductName={#MyGroupName}
@@ -69,6 +69,7 @@ Source: "..\dist\Aorus15GThermal\LICENSE.txt"; DestDir: "{app}"; Flags: ignoreve
 Source: "..\dist\Aorus15GThermal\AVISOS-TERCEROS.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\Aorus15GThermal\Diagnostico-WMI.ps1"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\Aorus15GThermal\SHA256SUMS.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\Aorus15GThermal\Aorus15GThermal.Updater.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\dist\Aorus15GThermal\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\dist\Aorus15GThermal\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recursesubdirs createallsubdirs
@@ -86,4 +87,7 @@ Filename: "{app}\Aorus15GThermal.exe"; Description: "{cm:LaunchProgram,AORUS 15G
 #ifndef TestBuild
 [UninstallRun]
 Filename: "{sys}\schtasks.exe"; Parameters: "/Delete /TN ""Aorus15GThermal"" /F"; Flags: runhidden; RunOnceId: "RemoveStartupTask"
+
+[UninstallDelete]
+Type: filesandordirs; Name: "{commonappdata}\Aorus15GThermal\Updates"
 #endif

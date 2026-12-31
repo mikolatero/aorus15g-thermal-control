@@ -14,15 +14,17 @@
 
 ### Instalador (recomendado)
 
-1. Ejecuta `Aorus15GThermal-Setup-1.4.0.exe` y acepta la elevación de administrador. Si aparece SmartScreen porque el instalador no está firmado, revisa el origen y usa “Más información → Ejecutar de todas formas” solo si confías en el archivo.
+1. Ejecuta `Aorus15GThermal-Setup-1.5.0.exe` y acepta la elevación de administrador. Si aparece SmartScreen porque el instalador no está firmado, revisa el origen y usa “Más información → Ejecutar de todas formas” solo si confías en el archivo.
 2. El asistente pide la carpeta de instalación. La recomendada es `C:\Program Files\Aorus15GThermal`. Puedes marcar un acceso directo en el escritorio; los accesos del menú Inicio se crean siempre.
 3. Al terminar puedes marcar **Ejecutar AORUS 15G Thermal Control**.
 
-El instalador copia la app, el manual, las capturas, las licencias, `README.md` y el script de diagnóstico. No instala un servicio ni ControlCenter. Al abrir la app desde el acceso directo, Windows pedirá UAC y la app aplicará el perfil **Normal**; si marcas ejecutarla al terminar el instalador, se abrirá ya elevada. Instalar en `Program Files` es también la ubicación recomendada si vas a activar el **inicio con Windows**.
+El instalador copia la app, el ayudante de actualizaciones, el manual, las capturas, las licencias, `README.md` y el script de diagnóstico. No instala un servicio ni ControlCenter. Al abrir la app desde el acceso directo, Windows pedirá UAC y la app aplicará el perfil **Normal**; si marcas ejecutarla al terminar el instalador, se abrirá ya elevada. Instalar en `Program Files` es también la ubicación recomendada si vas a activar el **inicio con Windows**.
 
-Para **actualizar**, cierra la app y ejecuta el instalador de la versión nueva sobre la carpeta anterior: conserva los ajustes de `%ProgramData%\Aorus15GThermal`. Las versiones publicadas están en [Releases](https://github.com/mikolatero/aorus15g-thermal-control/releases/latest). La versión 1.4.0 **no aplica actualizaciones automáticas**; la release incluye `update.json` como base documentada para implementarlas, según [ACTUALIZACIONES.md](ACTUALIZACIONES.md).
+Para **actualizar** desde una copia instalada, abre **Sistema → Actualizaciones**, pulsa **Buscar actualizaciones** y, si hay una versión estable nueva, usa **Descargar** y después **Instalar y reiniciar**. La app pide confirmación, cierra de forma ordenada, ejecuta el instalador con el perfil Normal restaurado y vuelve a abrir la nueva versión. Conserva los ajustes de `%ProgramData%\Aorus15GThermal`. El detalle está en [ACTUALIZACIONES.md](ACTUALIZACIONES.md).
 
-Para **desinstalar**, cierra la app y usa **Configuración → Aplicaciones → AORUS 15G Thermal Control → Desinstalar**, o el acceso **Desinstalar** del menú Inicio. El desinstalador borra la carpeta de instalación, los accesos directos y, si estaba activada, la tarea programada `Aorus15GThermal` del inicio con Windows. No borra los ajustes, logs ni CSV de `%ProgramData%\Aorus15GThermal`. Si quieres eliminarlos también, bórralos a mano después.
+También puedes **actualizar manualmente**: cierra la app y ejecuta el instalador de la versión nueva sobre la carpeta anterior. Las versiones publicadas están en [Releases](https://github.com/mikolatero/aorus15g-thermal-control/releases/latest). La 1.5.0 muestra “Estás al día” hasta que se publique una release estable posterior. Una copia **portátil** no se actualiza en caliente: abre la release y ejecuta el instalador nuevo.
+
+Para **desinstalar**, cierra la app y usa **Configuración → Aplicaciones → AORUS 15G Thermal Control → Desinstalar**, o el acceso **Desinstalar** del menú Inicio. El desinstalador borra la carpeta de instalación, los accesos directos y, si estaba activada, la tarea programada `Aorus15GThermal` del inicio con Windows. También elimina la carpeta `%ProgramData%\Aorus15GThermal\Updates` con instaladores descargados y el ayudante. No borra los ajustes, logs ni CSV de `%ProgramData%\Aorus15GThermal`. Si quieres eliminarlos también, bórralos a mano después.
 
 ```text
 %ProgramData%\Aorus15GThermal
@@ -30,7 +32,7 @@ Para **desinstalar**, cierra la app y usa **Configuración → Aplicaciones → 
 
 ### ZIP portátil
 
-1. Descomprime `Aorus15GThermal-1.4.0-win-x64.zip` en una carpeta local con permisos de escritura, por ejemplo `C:\Tools\Aorus15GThermal`.
+1. Descomprime `Aorus15GThermal-1.5.0-win-x64.zip` en una carpeta local con permisos de escritura, por ejemplo `C:\Tools\Aorus15GThermal`.
 2. Ejecuta `Aorus15GThermal.exe` y acepta la elevación de administrador.
 3. La app abre en **Resumen térmico** y aplica al firmware el perfil **Normal**.
 
@@ -39,6 +41,8 @@ No hay servicio permanente en ninguna de las dos formas. Para retirar el ZIP por
 ```text
 %ProgramData%\Aorus15GThermal
 ```
+
+La copia portátil puede consultar si hay una versión nueva, pero no descarga ni instala en caliente: abre la release y ejecuta el instalador. La actualización automática solo se ofrece en una copia instalada por el instalador.
 
 El modo demo usa una carpeta separada (`Aorus15GThermal-Demo`) para no mezclar sus ajustes con los reales.
 
@@ -55,6 +59,7 @@ El modo demo usa una carpeta separada (`Aorus15GThermal-Demo`) para no mezclar s
 9. En **Test térmico**, lanza primero una carga de **30 segundos** y espera al resultado. Más adelante puedes repetirlo con 1 o 3 minutos.
 10. En **Calibrar curva**, elige objetivo **80 °C** y fases de **30 s** para una primera prueba. Si quieres que la GPU participe, abre tu juego o un benchmark de GPU y déjalo en marcha durante el benchmark de CPU. Al terminar se aplicará la curva obtenida; revisa el resultado y, si no te convence, pulsa **Restaurar curva anterior**.
 11. En **Sistema** puedes probar el **HUD compacto**, activar el **registro térmico continuo**, crear el **inicio con Windows en la bandeja** y enlazar el **modo de energía de Windows**. Si activas el inicio con Windows, la app solo arrancará en bandeja en el siguiente inicio de sesión.
+12. En **Sistema → Actualizaciones**, pulsa **Buscar actualizaciones**. La 1.5.0 mostrará “Estás al día” hasta que exista una release estable posterior. Si desmarcas **Automática**, solo se comprobará cuando pulses el botón.
 
 Si los ventiladores no cambian con Manual, no insistas con Turbo: exporta el informe de **Diagnóstico** y revisa la sección 8.
 
@@ -220,7 +225,7 @@ Al entrar se genera un informe con:
 
 ### Sistema
 
-La pantalla **Sistema** reúne el HUD, el inicio con Windows, el enlace con el modo de energía de Windows y el registro térmico continuo.
+La pantalla **Sistema** reúne el HUD, el inicio con Windows, el enlace con el modo de energía de Windows, el registro térmico continuo y las actualizaciones.
 
 #### HUD compacto
 
@@ -261,6 +266,14 @@ La pantalla **Sistema** reúne el HUD, el inicio con Windows, el enlace con el m
 - Afecta al rendimiento y al consumo de todo el sistema, no solo a esta app. No modifica el perfil de firmware ni los límites de potencia, no hace overclocking y no cambia los planes de energía clásicos. Si Windows no expone la API de modos de energía (overlay), la opción queda deshabilitada.
 - En modo demo no se aplica para no cambiar la configuración del equipo.
 
+#### Actualizaciones
+
+- La tarjeta **Actualizaciones** muestra la versión instalada y consulta la última release estable del repositorio mediante el manifiesto `update.json`. La opción **Automática** está activada por defecto y comprueba al arrancar, como máximo una vez cada 24 h. **Buscar actualizaciones** hace una comprobación manual.
+- Si hay una versión más nueva, **Descargar** obtiene el instalador y comprueba su tamaño y SHA-256. Después **Instalar y reiniciar** pide confirmación y cierra la app de forma ordenada para instalar y volver a abrirla; no se instala nada sin tu confirmación. Antes de continuar debes detener cualquier test térmico o calibración activos.
+- El ayudante de actualización vive en `%ProgramData%\Aorus15GThermal\Updates`, comprueba de nuevo el SHA-256 y ejecuta el instalador en silencio. Si algo falla o se cancela el UAC, vuelve a abrir la versión anterior. Su registro está en `logs\updater.log`.
+- En una copia portátil verás la nueva versión, pero el botón abre la release para actualizar manualmente; no se sobrescriben archivos portátiles en caliente. En **modo demo** las actualizaciones están desactivadas.
+- El actualizador y el instalador no están firmados: el SHA-256 detecta corrupción, pero no sustituye a la firma Authenticode. El detalle técnico y el contrato están en [ACTUALIZACIONES.md](ACTUALIZACIONES.md).
+
 ## 5. Seguridad y buenas prácticas
 
 - Empieza siempre con Normal y valida Manual al 50 % antes de usar velocidades altas.
@@ -278,6 +291,8 @@ La pantalla **Sistema** reúne el HUD, el inicio con Windows, el enlace con el m
 - El HUD es una ventana siempre encima: puede tapar contenido de otras aplicaciones. Ocúltalo con su **×**, con el menú de la bandeja o desde **Sistema** si te molesta.
 - El inicio con Windows crea una tarea programada con privilegios altos. Guarda la carpeta de la app en una ubicación que solo puedan modificar los administradores (por ejemplo, `C:\Program Files\Aorus15GThermal`); si está en una carpeta de usuario, cualquier proceso de ese usuario podría modificarla y la tarea la ejecutaría elevada al iniciar sesión. La app avisa en ese caso.
 - El registro térmico continuo ocupa espacio en disco (varias muestras por minuto). Borra los CSV antiguos que no necesites; la app no los elimina automáticamente.
+- Las actualizaciones se instalan solo con confirmación y solo en una copia instalada. Si un test térmico o una calibración están activos, detenlos antes; la app no ofrece instalar en ese estado. Un fallo de la comprobación de actualizaciones no cambia el perfil térmico.
+- El instalador, el ejecutable y el ayudante no están firmados. Si SmartScreen avisa, comprueba el SHA-256 del activo publicado en la release antes de continuar. El SHA-256 del manifiesto no protege frente a un compromiso de la cuenta del repositorio.
 
 ## 6. Archivos y privacidad
 
@@ -290,8 +305,11 @@ La pantalla **Sistema** reúne el HUD, el inicio con Windows, el enlace con el m
 | CSV del test | La ruta que elijas al exportar |
 | Registro térmico continuo | `%ProgramData%\Aorus15GThermal\logs\thermal-YYYYMMDD.csv` |
 | Tarea de inicio con Windows | `Aorus15GThermal` en el Programador de tareas |
+| Ayudante de actualización | `%ProgramData%\Aorus15GThermal\Updates\Aorus15GThermal.Updater.exe` |
+| Instalador descargado | `%ProgramData%\Aorus15GThermal\Updates\<versión>\Aorus15GThermal-Setup-<versión>.exe` (se borra al completar la instalación) |
+| Registro del actualizador | `%ProgramData%\Aorus15GThermal\logs\updater.log` e `install-<versión>.log` |
 
-No se envía información a Internet. El informe de diagnóstico y el CSV se generan y se guardan solo cuando tú lo pides. El CSV incluye temperaturas, RPM, frecuencia y carga de CPU, pero no nombre de usuario ni datos del equipo.
+La app se conecta a Internet únicamente para consultar y descargar actualizaciones de GitHub. No envía telemetría, credenciales, registros térmicos ni datos del equipo. El informe de diagnóstico y el CSV se generan y se guardan solo cuando tú lo pides. El CSV incluye temperaturas, RPM, frecuencia y carga de CPU, pero no nombre de usuario ni datos del equipo.
 
 ## 7. Modo demo
 
@@ -301,7 +319,7 @@ No se envía información a Internet. El informe de diagnóstico y el CSV se gen
 
 El modo demo usa firmware y sensores simulados y no escribe nada en el hardware. Es útil para revisar la interfaz o grabar una demostración. La cabecera y la tarjeta de ventilación muestran **SIMULACIÓN**. Los perfiles automáticos usan estado simulado (corriente y sin juego en primer plano).
 
-El HUD y el registro térmico continuo funcionan en modo demo con los datos simulados. El inicio con Windows y el enlace con el modo de energía de Windows están deshabilitados en demo para no modificar el equipo. También puedes lanzar la app con `--tray` para que arranque directamente en la bandeja.
+El HUD y el registro térmico continuo funcionan en modo demo con los datos simulados. El inicio con Windows, el enlace con el modo de energía de Windows y las actualizaciones están deshabilitados en demo para no modificar el equipo. También puedes lanzar la app con `--tray` para que arranque directamente en la bandeja.
 
 La variante `--demo-hot` (solo para pruebas de desarrollo) simula picos de temperatura para comprobar el guardián.
 
@@ -331,6 +349,9 @@ La variante `--demo-hot` (solo para pruebas de desarrollo) simula picos de tempe
 | El registro térmico no crece | Está desactivado, no hay lecturas, la carpeta no es escribible o el CSV está bloqueado por otro programa. | Actívalo en **Sistema** y mira el estado y el último error que muestra la tarjeta; libera el archivo o elige otra carpeta de registros. |
 | El inicio con Windows no arranca la app | La tarea no se creó, se movió el ejecutable, se desactivó la tarea o el inicio de sesión aún no ha ocurrido. | Activa de nuevo la opción desde este ejecutable (la app recrea la tarea) y comprueba en el Programador de tareas que `Aorus15GThermal` apunta a la ruta actual y está habilitada. |
 | El modo de energía de Windows no cambia | El enlace está desactivado, la API de overlay no está disponible o el enlace no pudo aplicarse. | Activa el enlace en **Sistema** y mira el modo actual y el registro. Al desactivarlo o cerrar la app se restaura el modo original. |
+| No aparece ninguna actualización nueva | La app ya está en la última versión estable, la comprobación automática está desactivada o no hay conexión con GitHub. | Pulsa **Buscar actualizaciones** en **Sistema → Actualizaciones** y mira el estado. La 1.5.0 estará al día hasta que se publique una versión estable posterior. |
+| No deja instalar la actualización | La copia es portátil, no está instalada en una carpeta administrada, hay un test o calibración activos o el instalador ya no está verificado. | Instala con el instalador, detén el test/calibración y vuelve a **Buscar actualizaciones**. En una copia portátil usa **Ver release** y ejecuta el instalador nuevo. |
+| La actualización falla o no se reinicia la app | El SHA-256 no coincide, se canceló el UAC, faltaba el ayudante o el instalador devolvió un error. | El ayudante intenta reabrir la versión anterior. Revisa `%ProgramData%\Aorus15GThermal\logs\updater.log` e `install-<versión>.log`; si hace falta, instala manualmente desde la release. |
 
 ### Diagnóstico WMI independiente
 
@@ -367,3 +388,4 @@ En los teclados con teclado numérico también funcionan `Ctrl+1`…`Ctrl+8` del
 - La calibración de curva es una búsqueda empírica: no mide vatios ni hace overclocking/undervolting, y sus puntos son aproximados.
 - No es un servicio de Windows: los perfiles automáticos, la calibración y el registro térmico solo funcionan mientras la app está abierta, aunque esté en la bandeja. El inicio con Windows sirve para que arranque al iniciar sesión.
 - No rota ni borra los CSV del registro térmico y no los envía a ninguna parte.
+- No actualiza en caliente una copia portátil ni instala una actualización sin tu confirmación. La actualización automática necesita una copia instalada y una release estable más nueva que la versión en uso.

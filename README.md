@@ -8,10 +8,10 @@ Aplicación nativa de Windows para **monitorizar y controlar los ventiladores de
 
 ## Descargas
 
-- [Instalador 1.4.0](https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.4.0/Aorus15GThermal-Setup-1.4.0.exe) (recomendado)
-- [ZIP portátil 1.4.0](https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.4.0/Aorus15GThermal-1.4.0-win-x64.zip)
-- [Ejecutable 1.4.0](https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.4.0/Aorus15GThermal.exe)
-- [Hashes SHA-256](https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.4.0/SHA256SUMS-1.4.0.txt) y [manifiesto de actualización](https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.4.0/update.json)
+- [Instalador 1.5.0](https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.5.0/Aorus15GThermal-Setup-1.5.0.exe) (recomendado)
+- [ZIP portátil 1.5.0](https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.5.0/Aorus15GThermal-1.5.0-win-x64.zip)
+- [Ejecutable 1.5.0](https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.5.0/Aorus15GThermal.exe)
+- [Hashes SHA-256](https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.5.0/SHA256SUMS-1.5.0.txt) y [manifiesto de actualización](https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.5.0/update.json)
 - [Última release](https://github.com/mikolatero/aorus15g-thermal-control/releases/latest) · [Código fuente](https://github.com/mikolatero/aorus15g-thermal-control)
 
 Este repositorio contiene solo el código y la documentación propios. **No incluye BIOS, firmware, la aplicación ControlCenter ni DLLs de GIGABYTE.** Los binarios propios se publican como assets de la release, no se versionan en Git.
@@ -29,6 +29,7 @@ Este repositorio contiene solo el código y la documentación propios. **No incl
 - **Registro térmico continuo**: opción para escribir una fila cada 2 s (temperaturas, RPM, perfil, salida, guardián, alimentación, carga y frecuencias) en un CSV diario, con estadísticas de sesión, exportación y apertura de la carpeta. Sigue registrando con la ventana oculta en la bandeja.
 - **Inicio con Windows en bandeja**: opción para crear una tarea programada al iniciar sesión para el usuario actual, con privilegios altos y arranque en bandeja (`--tray`), sin pedir UAC cada vez. Si se abre la app de nuevo, se muestra la instancia que ya está en la bandeja.
 - **Modo de energía de Windows enlazado**: opción para aplicar el modo de energía de Windows (Mejor eficiencia / Equilibrado / Mejor rendimiento) según el perfil de ventiladores activo. Al desactivar el enlace o cerrar la app se restaura el modo que estaba activo al iniciarla.
+- **Actualizaciones automáticas**: consulta la última release estable al arrancar y, como máximo, una vez cada 24 h. La tarjeta **Actualizaciones** de **Sistema** permite buscar manualmente, desactivar la comprobación automática, descargar el instalador con verificación de tamaño y SHA-256 e instalarlo con confirmación. Un ayudante cierra la app, instala y la vuelve a abrir; las copias portátiles no se modifican en caliente.
 - **Perfiles automáticos**: cambia entre el perfil de corriente y el de batería al enchufar/desenchufar, y aplica una regla de perfil al detectar en primer plano el `.exe` de un juego. Al salir del juego vuelve al perfil base. Un cambio manual durante el juego se respeta.
 - **Test de salud térmica**: carga todos los núcleos durante 30 s, 1 min o 3 min, mide pico, media, RPM, frecuencia y enfriamiento, detecta de forma orientativa limitación térmica y exporta un CSV.
 - **Arranque y cierre seguros**: siempre arranca aplicando Normal; al salir de verdad de la app restaura Normal por defecto. Cerrar la ventana a la bandeja no cierra la app ni restaura el perfil.
@@ -42,12 +43,12 @@ Este repositorio contiene solo el código y la documentación propios. **No incl
 ![Test de salud térmica](docs/img/07-test-termico.png)
 ![Calibración de curva en curso](docs/img/09-calibracion.png)
 ![Resultado de la calibración](docs/img/10-calibracion-resultado.png)
-![Sistema: HUD, inicio, energía y registro](docs/img/11-sistema.png)
+![Sistema: HUD, inicio, energía, registro y actualizaciones](docs/img/11-sistema.png)
 ![HUD compacto](docs/img/12-hud.png)
 
 ## Instalador
 
-También se publica `Aorus15GThermal-Setup-1.4.0.exe`, compilado con Inno Setup:
+También se publica `Aorus15GThermal-Setup-1.5.0.exe`, compilado con Inno Setup:
 
 1. Ejecútalo y acepta la elevación de administrador.
 2. Instala la app en `C:\Program Files\Aorus15GThermal`, con accesos directos en el menú Inicio y, si lo marcas, en el escritorio. Copia el manual, las capturas, las licencias y los avisos.
@@ -56,9 +57,9 @@ También se publica `Aorus15GThermal-Setup-1.4.0.exe`, compilado con Inno Setup:
 
 Instalar en `Program Files` es además la ubicación recomendada si vas a activar el inicio con Windows en la bandeja: solo los administradores pueden modificar esa carpeta.
 
-## Actualizaciones: base preparada
+## Actualizaciones automáticas
 
-La app **1.4.0 todavía no se actualiza sola**. Cada release publica `update.json` como fuente de verdad para un futuro actualizador: versión, etiqueta, URL de descarga, tamaño y SHA-256 del instalador y de los portátiles. El contrato está en [updates/update.schema.json](https://github.com/mikolatero/aorus15g-thermal-control/blob/main/updates/update.schema.json), el generador en [tools/New-UpdateManifest.ps1](https://github.com/mikolatero/aorus15g-thermal-control/blob/main/tools/New-UpdateManifest.ps1) y el diseño de integración en [docs/ACTUALIZACIONES.md](docs/ACTUALIZACIONES.md).
+Desde la versión **1.5.0** la app incluye un actualizador basado en GitHub Releases. Cada release publica `update.json` con la versión, la etiqueta, las URL de descarga, el tamaño y el SHA-256 del instalador y de los portátiles. El contrato está en [updates/update.schema.json](https://github.com/mikolatero/aorus15g-thermal-control/blob/main/updates/update.schema.json), el generador en [tools/New-UpdateManifest.ps1](https://github.com/mikolatero/aorus15g-thermal-control/blob/main/tools/New-UpdateManifest.ps1) y la especificación completa en [docs/ACTUALIZACIONES.md](docs/ACTUALIZACIONES.md).
 
 URL estable del manifiesto:
 
@@ -66,17 +67,25 @@ URL estable del manifiesto:
 https://github.com/mikolatero/aorus15g-thermal-control/releases/latest/download/update.json
 ```
 
-Al implementar el cliente, deberá descargar el manifiesto, comparar versiones, verificar tamaño y SHA-256 del instalador y pedir confirmación antes de cerrar la app y ejecutar el instalador. El repositorio y las releases ya usan los nombres y la estructura que ese cliente necesitará. Mientras tanto, las actualizaciones se instalan manualmente ejecutando el instalador nuevo sobre la versión anterior.
+En **Sistema → Actualizaciones**:
+
+- La comprobación automática se hace al arrancar y como máximo una vez cada 24 h; el interruptor **Automática** permite desactivarla y **Buscar actualizaciones** la lanza a mano.
+- Si hay una versión estable más reciente, **Descargar** baja el instalador desde el repositorio fijo y comprueba tamaño y SHA-256. Hasta que se pulsa **Instalar y reiniciar** y se confirma, no se ejecuta nada.
+- La instalación automática solo está disponible en una copia instalada. En el ZIP portátil la nueva versión se indica y se abre la release, pero la carpeta no se modifica en caliente.
+- El ayudante de actualización vuelve a comprobar el hash, espera al cierre ordenado de la app (que restaura Normal y el modo de energía), ejecuta el instalador en silencio y relanza la app.
+- El ejecutable y el instalador **no están firmados**. El SHA-256 no demuestra por sí solo la identidad frente a un compromiso de la cuenta del repositorio; por eso la instalación siempre pide confirmación y el panel muestra la release oficial.
+
+La versión 1.5.0 se considera “al día” hasta que se publique una release estable posterior. Para probar una actualización real hay que publicar primero una versión superior.
 
 ## Inicio rápido
 
-1. Ejecuta `Aorus15GThermal-Setup-1.4.0.exe` (recomendado) o descomprime `Aorus15GThermal-1.4.0-win-x64.zip` en una carpeta local.
+1. Ejecuta `Aorus15GThermal-Setup-1.5.0.exe` (recomendado) o descomprime `Aorus15GThermal-1.5.0-win-x64.zip` en una carpeta local.
 2. Ejecuta `Aorus15GThermal.exe` y acepta la elevación de administrador.
 3. Comprueba que la cabecera muestra **WMI conectado** y que aparecen temperaturas/RPM.
 4. Prueba primero `Normal`; después `Manual` al 50 % y vuelve a `Normal`. Si los ventiladores no responden, no uses Manual/Turbo y exporta el informe de diagnóstico.
 5. Con la app abierta, pulsa **Fn+F1** dos veces: la primera debe forzar el 100 % temporal y la segunda volver al perfil anterior.
 6. En **Automatizar** puedes configurar los perfiles de corriente/batería, añadir juegos y elegir la duración de Fn+F1. En **Test térmico** puedes lanzar una carga de 30 s como primera prueba. En **Calibrar curva** puedes lanzar el benchmark de fases; la primera vez, pruébalo con tu juego abierto si quieres que la GPU forme parte de la calibración.
-7. En **Sistema** puedes activar el HUD, el registro térmico, el inicio con Windows en la bandeja y el enlace con el modo de energía de Windows.
+7. En **Sistema** puedes activar el HUD, el registro térmico, el inicio con Windows en la bandeja, el enlace con el modo de energía de Windows y revisar las actualizaciones.
 
 La guía completa está en [docs/INSTALACION_Y_USO.md](docs/INSTALACION_Y_USO.md).
 
@@ -96,12 +105,13 @@ La guía completa está en [docs/INSTALACION_Y_USO.md](docs/INSTALACION_Y_USO.md
 | Registro térmico continuo | Cada lectura del controlador (2 s), en `logs\thermal-YYYYMMDD.csv` | — |
 | Modo de energía de Windows | `PowerSetActiveOverlayScheme` (powrprof) con los GUID de Mejor eficiencia, Equilibrado y Mejor rendimiento | Si la API no está disponible, el enlace queda deshabilitado |
 | Inicio con Windows | Tarea programada del Programador de tareas al iniciar sesión, token interactivo y privilegios altos | Si no se puede crear, se muestra el error y no se cambia nada |
+| Actualizaciones | Manifiesto `update.json` de GitHub por HTTPS, con versión, URL, tamaño y SHA-256; el instalador se descarga y verifica | Sin conexión no se actualiza; el control térmico sigue funcionando |
 
 LibreHardwareMonitor solo se inicializa si falta alguna temperatura o ambos RPM. En el AORUS 15G YC lo habitual es que la GPU se lea por NVAPI y la CPU/RPM por WMI, sin cargar el respaldo.
 
 ## Compilar y probar
 
-Requisitos: Windows 10/11 x64 y [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+Requisitos: Windows 10/11 x64, [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) y, para compilar el ayudante y el instalador, .NET Framework 4.x (`csc.exe`) e Inno Setup 6.
 
 ```powershell
 dotnet run --project tests\Aorus15GThermal.Tests\Aorus15GThermal.Tests.csproj -c Release
@@ -110,14 +120,15 @@ dotnet publish src\Aorus15GThermal\Aorus15GThermal.csproj -c Release -r win-x64 
   -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
 ```
 
-O simplemente ejecuta `build.ps1`: corre las pruebas, publica el ejecutable autocontenido, crea el ZIP y compila el instalador en `dist\` si encuentra `ISCC.exe` (en `analysis\innosetup6-extracted\app\` o en el PATH). Cuando existe el instalador, genera además `dist\update.json` y `dist\SHA256SUMS-1.4.0.txt` para publicarlos en la release.
+O simplemente ejecuta `build.ps1`: lee la versión del proyecto, corre las pruebas, publica el ejecutable autocontenido, compila el ayudante de actualización, crea el ZIP y compila el instalador en `dist\` si encuentra `ISCC.exe` (en `analysis\innosetup6-extracted\app\` o en el PATH). Cuando existe el instalador, genera además `dist\update.json` y `dist\SHA256SUMS-1.5.0.txt` para publicarlos en la release. La versión de los nombres y del manifiesto se toma del `.csproj`.
 
 Durante la investigación se instalaron herramientas locales en `analysis\` (no forman parte de la distribución). El código propio está en `src\`, `tests\` y `tools\`.
 
 ## Estado de verificación
 
-- **Probado**: lógica de perfiles, curva, histéresis, guardián, pérdida de sensores, cierre, Fn+F1 y su temporizador, perfiles automáticos por energía/juego, test térmico con limitación y CSV, calibración de curva (fases, ajuste de velocidad, uso de la temperatura de GPU, aborto, cancelación, curva final y bloqueos del controlador) y formato del registro térmico — 41 pruebas de lógica; patrón HID de Fn+F1, simulación dependiente de carga/ventilador/GPU, editor de curva, logger térmico real con exportación, consulta de la tarea programada y disponibilidad del modo de energía — 7 pruebas de integración; interfaz completa de ocho pantallas, HUD y registro continuo reales en simulación, flujo de cierre a bandeja, inicio `--tray` y enlace de energía con API real (cambios Normal/Silencioso/Gaming y restauración); degradación controlada cuando no existen clases Gigabyte WMI.
-- **Instalador**: compilado con Inno Setup 6.2.2; se probó una variante sin elevación (misma estructura) instalando en una carpeta de usuario, comprobando archivos, versión, accesos directos y desinstalación. La ejecución del instalador final con UAC y la eliminación de la tarea programada real desde el desinstalador quedan pendientes de validar en un equipo con elevación interactiva.
+- **Probado**: lógica de perfiles, curva, histéresis, guardián, pérdida de sensores, cierre, Fn+F1 y su temporizador, perfiles automáticos por energía/juego, test térmico con limitación y CSV, calibración de curva (fases, ajuste de velocidad, uso de la temperatura de GPU, aborto, cancelación, curva final y bloqueos del controlador) y formato del registro térmico — 41 pruebas de lógica; más 5 del actualizador: manifiesto v1, rechazo de campos y activos inválidos, descarga con SHA-256 y progreso, descarga inválida sin archivo final, y redirecciones/límites de tamaño — **46 en total**. Integración: patrón HID de Fn+F1, simulación dependiente de carga/ventilador/GPU, editor de curva, logger térmico real con exportación, consulta de la tarea programada y disponibilidad del modo de energía — 7 pruebas; más 3 del actualizador: detección de copia instalada/portátil, consulta simulada con descarga verificada y reutilización del instalador, y rechazo de descarga/instalación en copia portátil — **10 en total**. Interfaz completa de ocho pantallas, HUD y registro continuo reales en simulación, flujo de cierre a bandeja, inicio `--tray` y enlace de energía con API real; recorrido de UI 1.5.0 con la tarjeta de actualizaciones en modo demo; degradación controlada cuando no existen clases Gigabyte WMI.
+- **Autoactualizador**: comprobación y descarga probadas con HTTP simulado (hash correcto e incorrecto, tamaño, `.part`, redirecciones a hosts de GitHub y rechazo de hosts ajenos). El ayudante se probó con un instalador simulado y con el instalador real 1.5.0 en variante sin elevación: espera al proceso padre, verifica el SHA-256, instala, relanza una app de prueba y el desinstalador limpia la instalación de prueba. Queda pendiente el ciclo completo desde la interfaz de una copia instalada en `Program Files` con UAC real y una actualización entre releases estables (`1.5.0 → 1.5.1`).
+- **Instalador**: compilado con Inno Setup 6.2.2; la 1.5.0 incluye el ayudante de actualización. La variante sin elevación instaló la 1.5.0.0 con 16 archivos de documentación, el ayudante y los accesos directos; se desinstaló limpiamente. La ejecución del instalador final con UAC interactivo y la eliminación de la tarea programada real desde el desinstalador quedan pendientes de validar en un equipo con elevación.
 - **Pendiente de probar en el AORUS 15G YC físico**: acceso WMI real (clases/métodos y respuesta de los ventiladores), NVAPI con la RTX del portátil, sensores de respaldo con permisos de administrador, la recepción real del informe HID de Fn+F1, la detección de juegos con juegos reales, la carga/frecuencia del test térmico, la calibración real con CPU y GPU (precisión de los puntos, tiempo de convergencia y temperatura con el juego en marcha), el HUD sobre un juego real, la creación de la tarea de inicio con Windows desde la app elevada y la restauración del modo de energía en el AORUS. La consulta y el modelo COM de la tarea programada sí se probaron sin elevación, y el HUD/registro con `--tray` en el preview.
 
 El detalle y la lista de comprobación están en [docs/VERIFICACION.md](docs/VERIFICACION.md). El análisis del instalador y del firmware está en [docs/ANALISIS_CONTROLCENTER.md](docs/ANALISIS_CONTROLCENTER.md).
@@ -134,6 +145,8 @@ El detalle y la lista de comprobación están en [docs/VERIFICACION.md](docs/VER
 - Para el inicio con Windows, guarda la app en una carpeta que solo puedan modificar los administradores (por ejemplo, `C:\Program Files\Aorus15GThermal`). Si está en una carpeta de usuario, la app pide confirmación antes de crear la tarea, porque cualquier proceso de ese usuario podría sustituir el ejecutable que se lanzará elevado.
 - El enlace con el modo de energía de Windows cambia un ajuste del sistema que afecta a todas las aplicaciones. Al desactivarlo o cerrar la app se restaura el modo que estaba activo al iniciarla; si la app se cierra de forma forzada, el sistema puede quedar con el último modo aplicado.
 - El registro térmico se guarda solo en el equipo, en la carpeta de registros de la app. No se envía a Internet.
+- La única conexión a Internet de la app es la comprobación de actualizaciones a GitHub y la descarga del manifiesto o del instalador. No envía telemetría, registros térmicos ni credenciales. Se puede desactivar la comprobación automática en **Sistema → Actualizaciones**.
+- El actualizador acepta solo el repositorio fijo, HTTPS y las URL de descarga de GitHub; valida el manifiesto, descarga a una carpeta de administradores, comprueba tamaño y SHA-256 y pide confirmación. El ayudante vuelve a comprobar el hash antes de ejecutar el instalador. El instalador no está firmado: el SHA-256 detecta corrupción, pero no sustituye a Authenticode frente a un compromiso de la cuenta del repositorio.
 - Cerrar la ventana con “Mantener en bandeja al cerrar” activado no restaura Normal: la app sigue en ejecución. Usa **Salir (restaurar Normal)** en el menú de la bandeja para terminar de verdad. Si el test térmico está activo al cerrar a bandeja, se cancela.
 - Si la app se cierra de forma forzada en Manual o Turbo, el firmware puede conservar ese estado. Vuelve a abrir la app (aplica Normal al arrancar) o reinicia el portátil.
 

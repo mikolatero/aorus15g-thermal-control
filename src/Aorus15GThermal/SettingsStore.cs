@@ -72,7 +72,7 @@ public sealed class SettingsStore
 
     private static AppSettings Normalize(AppSettings settings)
     {
-        settings.Version = 4;
+        settings.Version = 5;
         settings.FixedPercent = FanMath.ClampPercent(settings.FixedPercent);
         settings.CappedAutoPercent = FanMath.ClampPercent(settings.CappedAutoPercent);
         settings.Curve = FanMath.SanitizeCurve(settings.Curve);
@@ -94,6 +94,8 @@ public sealed class SettingsStore
         if (settings.ThermalTestSeconds is not (30 or 60 or 180)) settings.ThermalTestSeconds = 60;
         if (settings.CurveCalibrationTargetC is not (70 or 75 or 80 or 85)) settings.CurveCalibrationTargetC = 80;
         if (settings.CurveCalibrationStageSeconds is not (20 or 30 or 45 or 60)) settings.CurveCalibrationStageSeconds = 30;
+        if (settings.LastUpdateCheckUtc is DateTime lastCheck)
+            settings.LastUpdateCheckUtc = lastCheck.ToUniversalTime();
         return settings;
     }
 }

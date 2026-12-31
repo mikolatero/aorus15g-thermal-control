@@ -1,6 +1,11 @@
 using Aorus15GThermal;
 using Aorus15GThermal.Core;
 using Aorus15GThermal.UI;
+using System.Net;
+using System.Net.Http;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
 
 namespace Aorus15GThermal.AppTests;
 
@@ -22,6 +27,9 @@ internal static class Program
         Run("Registro térmico: archivo diario, estadísticas y exportación", ThermalSessionLoggerBehavior);
         Run("Inicio con Windows: consulta de la tarea programada", StartupTaskQuery);
         Run("Energía de Windows: API de modo de energía disponible", PowerModeQuery);
+        Run("Actualizador: detecta la copia instalada frente a la portátil", UpdateInstallLayoutDetection);
+        Run("Actualizador: consulta simulada, descarga verificada y la reutiliza", UpdateManagerSimulatedFlow);
+        Run("Actualizador: una copia portátil no descarga ni instala", UpdateManagerPortableDoesNotDownload);
 
         Console.WriteLine();
         Console.WriteLine($"Resultado: {_passed} correctas, {_failed} fallidas.");
@@ -157,6 +165,184 @@ internal static class Program
         Check(controller.GetCurrentMode() != WindowsPowerMode.Unknown, "modo de energía actual reconocido");
     }
 
+    private static void UpdateInstallLayoutDetection()
+    {
+        var directory = Path.Combine(
+            Path.GetTempPath(), "Aorus15GThermalTests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            Check(!UpdateInstallationDetector.IsInstalledLayout(directory),
+                "una carpeta sin desinstalador es una copia portátil");
+            File.WriteAllText(Path.Combine(directory, "unins000.exe"), "marcador");
+            Check(UpdateInstallationDetector.IsInstalledLayout(directory),
+                "una carpeta con unins000.exe es una instalación administrada");
+            Check(!UpdateInstallationDetector.IsInstalledLayout(
+                Path.Combine(directory, "no-existe")), "carpeta inexistente no es instalación");
+        }
+        finally
+        {
+            try { Directory.Delete(directory, recursive: true); } catch { }
+        }
+    }
+
+    private static void UpdateManagerSimulatedFlow()
+    {
+        var bytes = new byte[120_000];
+        new Random(2468).NextBytes(bytes);
+        var manifestJson = BuildUpdateManifestJson("2.0.0", bytes);
+        var root = Path.Combine(
+            Path.GetTempPath(), "Aorus15GThermalUpdates-" + Guid.NewGuid().ToString("N"));
+        var log = new FileLog(Path.Combine(root, "aorus.log"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            using (var manager = new UpdateManager(
+                       log, demo: false, currentVersion: new Version(1, 5, 0),
+                       handler: CreateUpdateHandler(manifestJson, bytes, "2.0.0"),
+                       updatesRoot: Path.Combine(root, "Updates"), installedCopy: true))
+            {
+                var check = manager.CheckAsync().GetAwaiter().GetResult();
+                Check(check.Attempted, "se intentó la comprobación");
+                Equal(UpdatePhase.Available, manager.Status.Phase, "actualización disponible");
+                Equal("2.0.0", manager.Status.Manifest?.VersionText, "versión ofrecida");
+                Check(manager.Status.CanDownload, "se puede descargar");
+                var downloaded = manager.DownloadAsync().GetAwaiter().GetResult();
+                Check(downloaded, "descarga completada");
+                Equal(UpdatePhase.ReadyToInstall, manager.Status.Phase, "lista para instalar");
+                var manifest = manager.Status.Manifest!;
+                var installerPath = manager.GetInstallerPath(manifest);
+                Check(File.Exists(installerPath), "instalador descargado en la carpeta de trabajo");
+                Check(UpdateDownloader.VerifyFileAsync(
+                        installerPath, manifest.Installer.Size, manifest.Installer.Sha256)
+                    .GetAwaiter().GetResult(), "instalador verificado con su SHA-256");
+            }
+
+            using (var again = new UpdateManager(
+                       log, demo: false, currentVersion: new Version(1, 5, 0),
+                       handler: CreateUpdateHandler(manifestJson, bytes, "2.0.0"),
+                       updatesRoot: Path.Combine(root, "Updates"), installedCopy: true))
+            {
+                var check = again.CheckAsync().GetAwaiter().GetResult();
+                Check(check.Attempted, "segunda comprobación");
+                Equal(UpdatePhase.ReadyToInstall, again.Status.Phase,
+                    "reutiliza el instalador ya descargado y verificado");
+            }
+
+            using (var current = new UpdateManager(
+                       log, demo: false, currentVersion: new Version(2, 0, 0),
+                       handler: CreateUpdateHandler(manifestJson, bytes, "2.0.0"),
+                       updatesRoot: Path.Combine(root, "Updates"), installedCopy: true))
+            {
+                var check = current.CheckAsync().GetAwaiter().GetResult();
+                Check(check.Attempted, "comprobación con la versión actual");
+                Equal(UpdatePhase.UpToDate, current.Status.Phase, "la misma versión está al día");
+            }
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch { }
+        }
+    }
+
+    private static void UpdateManagerPortableDoesNotDownload()
+    {
+        var bytes = new byte[4096];
+        var manifestJson = BuildUpdateManifestJson("2.0.1", bytes);
+        var root = Path.Combine(
+            Path.GetTempPath(), "Aorus15GThermalUpdates-" + Guid.NewGuid().ToString("N"));
+        var log = new FileLog(Path.Combine(root, "aorus.log"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            using var manager = new UpdateManager(
+                log, demo: false, currentVersion: new Version(1, 5, 0),
+                handler: CreateUpdateHandler(manifestJson, bytes, "2.0.1"),
+                updatesRoot: Path.Combine(root, "Updates"), installedCopy: false);
+            var check = manager.CheckAsync().GetAwaiter().GetResult();
+            Check(check.Attempted, "comprobación en copia portátil");
+            Equal(UpdatePhase.Available, manager.Status.Phase, "detecta la nueva versión");
+            Check(!manager.Status.IsInstalledCopy, "la copia es portátil");
+            Check(!manager.Status.CanDownload, "una copia portátil no puede descargar para instalar");
+            Check(!manager.Status.CanInstall, "una copia portátil no puede instalarse en caliente");
+            Check(!manager.DownloadAsync().GetAwaiter().GetResult(), "descarga rechazada");
+            Equal(UpdatePhase.Available, manager.Status.Phase, "el estado sigue siendo solo informativo");
+            Check(!File.Exists(manager.GetInstallerPath(manager.Status.Manifest!)),
+                "no se escribió ningún instalador");
+        }
+        finally
+        {
+            try { Directory.Delete(root, recursive: true); } catch { }
+        }
+    }
+
+    private static FakeUpdateHttpHandler CreateUpdateHandler(
+        string manifestJson,
+        byte[] installerBytes,
+        string version)
+    {
+        var tag = "v" + version;
+        var taggedFeed = "https://github.com/" + UpdateProtocol.Repository +
+                         "/releases/download/" + tag + "/update.json";
+        var installerUrl = "https://github.com/" + UpdateProtocol.Repository +
+                           "/releases/download/" + tag +
+                           "/Aorus15GThermal-Setup-" + version + ".exe";
+        return new FakeUpdateHttpHandler(request =>
+        {
+            if (request.RequestUri!.AbsoluteUri == UpdateProtocol.FeedUrl)
+                return new HttpResponseMessage(HttpStatusCode.Found)
+                {
+                    Headers = { Location = new Uri(taggedFeed) }
+                };
+            if (request.RequestUri.AbsoluteUri == taggedFeed)
+                return BytesResponse(Encoding.UTF8.GetBytes(manifestJson), "application/json");
+            if (request.RequestUri.AbsoluteUri == installerUrl)
+                return BytesResponse(installerBytes, "application/octet-stream");
+            return new HttpResponseMessage(HttpStatusCode.NotFound);
+        });
+    }
+
+    private static string BuildUpdateManifestJson(string version, byte[] installerBytes)
+    {
+        var digest = Convert.ToHexString(SHA256.HashData(installerBytes)).ToLowerInvariant();
+        var tag = "v" + version;
+        var size = (long)installerBytes.Length;
+
+        JsonObject Asset(string fileName) => new()
+        {
+            ["fileName"] = fileName,
+            ["url"] = "https://github.com/" + UpdateProtocol.Repository +
+                      "/releases/download/" + tag + "/" + fileName,
+            ["size"] = size,
+            ["sha256"] = digest
+        };
+
+        var root = new JsonObject
+        {
+            ["schemaVersion"] = 1,
+            ["appId"] = UpdateProtocol.AppId,
+            ["version"] = version,
+            ["tag"] = tag,
+            ["channel"] = "stable",
+            ["publishedAt"] = "2026-12-31T12:00:00Z",
+            ["releasePage"] = "https://github.com/" + UpdateProtocol.Repository + "/releases/tag/" + tag,
+            ["assets"] = new JsonObject
+            {
+                ["installer"] = Asset("Aorus15GThermal-Setup-" + version + ".exe"),
+                ["portableZip"] = Asset("Aorus15GThermal-" + version + "-win-x64.zip"),
+                ["portableExe"] = Asset("Aorus15GThermal.exe")
+            }
+        };
+        return root.ToJsonString();
+    }
+
+    private static HttpResponseMessage BytesResponse(byte[] bytes, string mediaType)
+    {
+        var content = new ByteArrayContent(bytes);
+        content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(mediaType);
+        return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
+    }
+
     private static void ApplyPlan(SimulationState state, FanMode mode, int percent)
     {
         foreach (var call in FanMath.BuildPlan(mode, percent))
@@ -212,5 +398,21 @@ internal static class Program
     {
         if (!EqualityComparer<T>.Default.Equals(expected, actual))
             throw new Exception($"{message}: esperado «{expected}», obtenido «{actual}»");
+    }
+}
+
+internal sealed class FakeUpdateHttpHandler : HttpMessageHandler
+{
+    private readonly Func<HttpRequestMessage, HttpResponseMessage> _responder;
+
+    public FakeUpdateHttpHandler(Func<HttpRequestMessage, HttpResponseMessage> responder) =>
+        _responder = responder;
+
+    protected override Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(_responder(request));
     }
 }

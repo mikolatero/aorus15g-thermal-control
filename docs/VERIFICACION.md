@@ -4,7 +4,7 @@
 
 - Windows 11 Pro, versión 10.0.26200 (x64), sesión interactiva.
 - Equipo de desarrollo: **ASUS Vivobook Go E1504FA** (AMD Ryzen 5 7520U + Radeon integrada). **No es un AORUS 15G YC** y no expone `GB_WMIACPI_*`.
-- SDK local de .NET 8.0.428, ILSpy 11.3 y UEFIExtract 0.42.0, instalados dentro de `analysis\` para el análisis.
+- SDK local de .NET 8.0.428, compilador `csc.exe` de .NET Framework 4.8.9221, ILSpy 11.3 y UEFIExtract 0.42.0, instalados o disponibles en el equipo para el análisis y la compilación del ayudante.
 
 ## 2. Pruebas automáticas de la lógica
 
@@ -14,7 +14,7 @@ Comando:
 dotnet run --project tests\Aorus15GThermal.Tests\Aorus15GThermal.Tests.csproj -c Release
 ```
 
-Resultado de la versión 1.4.0: **41 correctas, 0 fallidas** (30 de la base térmica, Fn+F1, automatización y test térmico; 9 de calibración de curva; 2 de registro térmico y enlace de energía).
+Resultado de la versión 1.5.0: **46 correctas, 0 fallidas** (41 de la base térmica, Fn+F1, automatización, test, calibración, registro y energía; 5 de actualizaciones).
 
 | Prueba | Qué verifica | Resultado |
 |---|---|---|
@@ -59,10 +59,15 @@ Resultado de la versión 1.4.0: **41 correctas, 0 fallidas** (30 de la base tér
 | Calibración: alta temperatura en el controlador | Un pico térmico detiene el benchmark, restaura Normal y no sobrescribe la curva | OK |
 | Registro térmico: CSV | Cabecera de 17 columnas, perfil/salida/estados, fecha, alimentación y fuente escapada cuando contiene `;` | OK |
 | Energía de Windows: mapeo | Silencioso → Mejor eficiencia; Gaming/Turbo → Mejor rendimiento; Normal/Manual/Auto limitado/Mi curva → Equilibrado | OK |
+| Actualizador: manifiesto y versiones | Manifiesto v1 válido; 2.0.0 > 1.9.9, 1.10.0 > 1.9.9 y 1.5.10 > 1.5.9; 1.5.0.0 equivale a 1.5.0; hosts permitidos y rechazados | OK |
+| Actualizador: manifiesto inválido | Rechaza esquema, app, canal, versión, etiqueta, fecha, página, activo ausente, hash, nombre, URL, esquema HTTP, tamaño cero o excesivo y JSON truncado | OK |
+| Actualizador: descarga válida | Descarga 300 000 bytes a `.part`, verifica SHA-256, informa progreso, mueve al destino y detecta un archivo alterado | OK |
+| Actualizador: descarga inválida | Hash incorrecto, `Content-Length` incorrecto y cuerpo mayor de lo declarado: falla y no deja archivo final ni `.part` | OK |
+| Actualizador: lector del manifiesto | Sigue una redirección de GitHub a su CDN, envía User-Agent y Accept, rechaza hosts ajenos sin contactarlos y limita el tamaño | OK |
 
 ### Pruebas de integración de la app
 
-`tests\Aorus15GThermal.AppTests`: **7 correctas, 0 fallidas**.
+`tests\Aorus15GThermal.AppTests`: **10 correctas, 0 fallidas**.
 
 | Prueba | Qué verifica | Resultado |
 |---|---|---|
@@ -73,10 +78,13 @@ Resultado de la versión 1.4.0: **41 correctas, 0 fallidas** (30 de la base tér
 | Registro térmico real | Archivo diario, cabecera, dos filas, estadísticas de CPU/GPU/RPM, exportación con el archivo abierto y cierre | OK |
 | Inicio con Windows: consulta | El servicio del Programador de tareas responde y devuelve un estado con detalle sin crear ninguna tarea | OK |
 | Energía de Windows: API | `PowerGetEffectiveOverlayScheme` está disponible y devuelve un modo reconocido en este Windows | OK |
+| Actualizador: copia instalada y portátil | Una carpeta con `unins000.exe` es instalación administrada; sin desinstalador es copia portátil; una carpeta inexistente no cuenta | OK |
+| Actualizador: flujo simulado | Consulta v2.0.0 desde v1.5.0 con HTTP simulado, descarga, verifica SHA-256, queda `ReadyToInstall`, reutiliza el archivo en otra comprobación y marca `UpToDate` con la misma versión | OK |
+| Actualizador: copia portátil | Detecta la versión nueva pero no permite descargar ni instalar en caliente y no escribe ningún instalador | OK |
 
 ## 3. Verificación de interfaz
 
-Se construyó un arnés (`tools\UiTour`) que abre la aplicación real con firmware y sensores simulados. En la 1.4.0 la simulación comparte estado entre firmware y sensores; la temperatura depende de la carga de CPU, del ventilador y de una carga GPU simulada opcional. El arnés activa además el HUD y el registro térmico reales sobre la simulación.
+Se construyó un arnés (`tools\UiTour`) que abre la aplicación real con firmware y sensores simulados. En la 1.5.0 la simulación comparte estado entre firmware y sensores; la temperatura depende de la carga de CPU, del ventilador y de una carga GPU simulada opcional. El arnés activa además el HUD y el registro térmico reales sobre la simulación.
 
 ### Recorrido automático
 
@@ -98,15 +106,15 @@ Resultado de la ejecución final (`tour_exit=0`):
 
 - Las **ocho pantallas** se dibujan completas sin solapamientos a 1340 × 860; Calibrar curva también se comprobó a 1180 × 740. La barra lateral muestra los ocho apartados.
 - El HUD muestra CPU, GPU, perfil, salida y RPM y permanece visible al cerrar la ventana a la bandeja. La captura `docs/img/12-hud.png` se tomó con el HUD real del arnés.
-- El registro térmico escribió más de 150 muestras durante el recorrido: las estadísticas leídas en Sistema marcaban **156 muestras** (la captura mostraba 154 un instante antes) y el CSV final contenía **159 líneas** (cabecera + 158 filas de datos) con 17 columnas. Se comprobó que el `settings.json` demo quedó en **versión 4**, con `ShowHud=true`, `ThermalLoggingEnabled=true` y `PowerModeLinkEnabled=false`.
+- El registro térmico escribió más de 150 muestras durante el recorrido: las estadísticas leídas en Sistema marcaban **156 muestras**. Se comprobó que el `settings.json` demo quedó en **versión 5**, con `ShowHud=true`, `ThermalLoggingEnabled=true`, `PowerModeLinkEnabled=false`, `AutoUpdateCheckEnabled=true` y `LastUpdateCheckUtc=null` (las actualizaciones están desactivadas en demo).
 - El arranque aplica Normal; Fn+F1, Manual 60 %, la calibración y el test térmico funcionan como en versiones anteriores.
-- La calibración simulada con GPU cargada terminó en unos 2 min 9 s con **6 puntos de curva**, **CPU máxima 86,2 °C** y **GPU máxima 71,9 °C**. Resultado de las fases: 25 % → 30 % de ventilador · 71,8 °C; 50 % → 30 % · 76,0 °C; 75 % → 40 % · 80,6 °C; 100 % → 95 % · 79,3 °C. La GPU marcó la temperatura de control en **20 de 64 muestras**. La curva resultante (`40→30, 72→30, 76→30, 79→95, 81→95, 86→100`) pasa a Mi curva y se guarda.
+- La calibración simulada con GPU cargada terminó en unos 2 min 2 s con **6 puntos de curva**, **CPU máxima 85,7 °C** y **GPU máxima 71,9 °C**. La curva resultante guardada (`40→30, 72→30, 75→30, 80→40, 81→90, 86→100`) pasa a Mi curva. En la tarjeta Sistema se ve la nueva tarjeta **Actualizaciones** en modo demo, con el botón de búsqueda deshabilitado y el aviso de que no se consultan actualizaciones en simulación.
 - El preflight confirma que **Normal** detiene una calibración activa y aplica Normal.
 - El test térmico se inicia, se cancela y deja resultado; Automatizar muestra las reglas y el Diagnóstico incluye la calibración y el estado del sistema.
 - El cierre de ventana registra “UiTour: cierre de ventana ocultado en bandeja correctamente.”, “UiTour: el HUD permanece visible con la ventana en bandeja.” y la salida real registra “Cierre: perfil Normal restaurado en el firmware.” y “Aplicación cerrada.”.
 - No quedan procesos `UiTour` tras el recorrido.
 
-### Pruebas específicas de la 1.4.0
+### Pruebas específicas de la 1.5.0
 
 - **HUD**: visible con la ventana principal y también en bandeja; la captura se hizo con `PrintWindow` sobre la ventana del HUD. El botón de ocultar y el menú contextual se ejercitaron a través de los métodos del anfitrión, no con clic físico. La posición no se persiste entre reinicios.
 - **Registro térmico**: archivo `thermal-20261231.csv` en `%ProgramData%\Aorus15GThermal-Demo\logs`, con cabecera y 17 columnas; la última fila observada fue `2026-12-31 13:05:52;69,4;50,4;69,4;2874;2732;Mi curva;30;No;No;No;No;Corriente;18,3;2801;2801;Simulación local`. Las pruebas de integración cubren además archivo diario, filas, estadísticas y exportación con el archivo abierto.
@@ -114,6 +122,7 @@ Resultado de la ejecución final (`tour_exit=0`):
 - **Instancia única**: con el preview en modo real y `--tray`, una segunda ejecución salió con código 0 y la primera mostró la ventana principal (`AORUS 15G · Thermal Control`), comprobado enumerando ventanas visibles del proceso.
 - **Enlace de energía**: el modo `--services` del arnés usa firmware simulado pero los servicios reales de Windows. Activó el enlace y verificó: original **Mejor rendimiento**; perfil Normal → **Equilibrado**; Silencioso → **Mejor eficiencia**; Gaming → **Mejor rendimiento**; vuelta a Normal → **Equilibrado**; al desactivar, restauración a **Mejor rendimiento**. La prueba se hizo en este Windows y el modo original quedó restaurado. 
 - **Inicio con Windows**: la consulta al Programador de tareas se ejecutó sin elevación y devolvió un estado válido; se validó el modelo COM creando y eliminando una tarea temporal equivalente con permisos limitados (mismas propiedades de trigger, acción, logonType y settings). La creación real de la tarea con `RunLevel` alto desde la app elevada no se pudo ejecutar en este entorno sin UAC interactivo; queda pendiente de validación en la app real.
+- **Actualizador**: la tarjeta de Sistema se revisó en el recorrido de UI en modo demo y las capturas se regeneraron para la 1.5.0. El flujo de comprobación/descarga se cubrió con HTTP simulado en las pruebas de integración. El ayudante se probó por separado con un instalador simulado y con el instalador real 1.5.0 en variante sin elevación (ver sección 5.2). La prueba interactiva completa desde una copia en `Program Files`, con UAC real y una release estable superior, queda pendiente.
 
 Las capturas finales están en `docs/img/`:
 
@@ -129,7 +138,7 @@ Las capturas finales están en `docs/img/`:
 | `08-test-resultado.png` | Test térmico cancelado |
 | `09-calibracion.png` | Calibrar curva en curso (GPU al 70 % simulado) |
 | `10-calibracion-resultado.png` | Resultado de la calibración |
-| `11-sistema.png` | Sistema: HUD, inicio con Windows, energía y registro |
+| `11-sistema.png` | Sistema: HUD, inicio con Windows, energía, registro y actualizaciones |
 | `12-hud.png` | HUD compacto |
 
 Limitaciones de esta verificación de interfaz:
@@ -164,7 +173,7 @@ Conclusiones:
 
 Se ejecutó `Diagnostico-WMI.ps1` en el mismo equipo. El script terminó correctamente, detectó la ausencia de ambas clases y generó el informe sin llamar a ningún método `Set`.
 
-También se lanzó el preview single-file en modo real (sin clases Gigabyte). La cabecera mostró **WMI no disponible**, el perfil se mostró como **Sin control**, los controles de ventilador quedaron deshabilitados y la app siguió funcionando con el respaldo de sensores, sin excepciones no controladas. Esta comprobación corresponde a la capa de acceso WMI, que no cambió en la 1.4.0; la calibración no se probó contra hardware Gigabyte real.
+También se lanzó el preview single-file en modo real (sin clases Gigabyte). La cabecera mostró **WMI no disponible**, el perfil se mostró como **Sin control**, los controles de ventilador quedaron deshabilitados y la app siguió funcionando con el respaldo de sensores, sin excepciones no controladas. Esta comprobación corresponde a la capa de acceso WMI, que no cambió en la 1.5.0; la calibración no se probó contra hardware Gigabyte real.
 
 ## 5. Verificación del instalador de ControlCenter y la BIOS
 
@@ -177,19 +186,22 @@ También se lanzó el preview single-file en modo real (sin clases Gigabyte). La
 ## 5.1 Instalador propio de la aplicación (Inno Setup)
 
 - Compilado con **Inno Setup 6.2.2** (`ISCC.exe`), extraído localmente en `analysis\`; no se instaló nada globalmente. El script está en `installer\Aorus15GThermal.iss`.
-- El instalador final se llama `Aorus15GThermal-Setup-1.4.0.exe`, pide administrador y usa como destino `{autopf}\Aorus15GThermal` (Program Files en Windows x64). Instala la app, `LEEME.txt`, `README.md`, `LICENSE.txt`, avisos, `Diagnostico-WMI.ps1`, documentación con las 12 capturas y licencias de terceros.
+- El instalador final se llama `Aorus15GThermal-Setup-1.5.0.exe`, pide administrador y usa como destino `{autopf}\Aorus15GThermal` (Program Files en Windows x64). Instala la app, el ayudante `Aorus15GThermal.Updater.exe`, `LEEME.txt`, `README.md`, `LICENSE.txt`, avisos, `Diagnostico-WMI.ps1`, documentación con las 12 capturas y licencias de terceros.
 - Crea accesos directos en el menú Inicio para la app, el LEEME, la carpeta de documentación y el desinstalador; ofrece como tarea opcional el acceso directo de escritorio y la ejecución al terminar.
-- El desinstalador elimina los archivos, accesos directos y, solo en la variante real, ejecuta `schtasks.exe /Delete /TN Aorus15GThermal /F` para retirar la tarea de inicio con Windows. Los ajustes, logs y CSV de `ProgramData` se conservan.
-- **Prueba sin elevación**: se compiló la misma estructura con `/DTestBuild=1` (AppId y carpeta de prueba, `PrivilegesRequired=lowest`, instalación en `%LOCALAPPDATA%\Programs\Aorus15GThermal-Test`). El instalador silencioso terminó con código 0; se comprobaron los archivos instalados, los 15 archivos de documentación, la versión del EXE instalado (`1.4.0.0`), los cuatro accesos directos del menú Inicio y la clave de desinstalación en HKCU. El desinstalador silencioso terminó con código 0 y eliminó la carpeta, el grupo del menú Inicio y la clave de desinstalación. Esta variante de prueba omite a propósito el borrado de la tarea programada.
+- El desinstalador elimina los archivos, accesos directos y, solo en la variante real, ejecuta `schtasks.exe /Delete /TN Aorus15GThermal /F` para retirar la tarea de inicio con Windows y borra `%ProgramData%\Aorus15GThermal\Updates`. Los ajustes, logs y CSV de `ProgramData` se conservan.
+- **Prueba sin elevación**: se compiló la misma estructura con `/DTestBuild=1` (AppId y carpeta de prueba, `PrivilegesRequired=lowest`, instalación en `%LOCALAPPDATA%\Programs\Aorus15GThermal-Test`). El instalador silencioso terminó con código 0; se comprobaron los archivos instalados, los 16 archivos de documentación, el ayudante de actualización, la versión del EXE instalado (`1.5.0.0`), los cuatro accesos directos del menú Inicio y la clave de desinstalación en HKCU. El instalador de prueba se ejecutó además desde el ayudante de actualización real (sección 5.2). El desinstalador silencioso terminó con código 0 y eliminó la carpeta, el grupo del menú Inicio y la clave de desinstalación. Esta variante de prueba omite a propósito el borrado de la tarea programada y de `Updates`.
 - **Pendiente**: ejecutar el instalador final interactivo con UAC real, comprobar la instalación en `C:\Program Files`, el acceso directo opcional del escritorio, la ejecución elevada al terminar y el borrado de la tarea programada por el desinstalador. El entorno de desarrollo de esta sesión no tiene elevación interactiva disponible.
 
-## 5.2 Base del autoactualizador (contrato, sin cliente todavía)
+## 5.2 Autoactualizador 1.5.0 (cliente y ayudante)
 
-- `updates\update.schema.json` define el formato v1 del manifiesto con JSON Schema 2020-12: identificador de app, versión semántica, etiqueta, canal, fecha UTC, página de release y los tres activos con nombre, URL, tamaño y SHA-256.
-- `tools\New-UpdateManifest.ps1` genera `dist\update.json` solo si el instalador, el ZIP y el ejecutable existen; calcula tamaños y SHA-256 reales y construye las URL de descarga de la etiqueta. Falla si falta un activo o si la versión y la etiqueta no coinciden.
-- `build.ps1` integra la generación tras compilar el instalador y crea `dist\SHA256SUMS-1.4.0.txt` con el instalador, el ZIP, el ejecutable y el manifiesto. Si no se compila el instalador, no genera un manifiesto potencialmente incompleto.
-- **Probado**: el manifiesto generado es JSON válido, contiene los tres activos con los nombres esperados y sus tamaños y SHA-256 coinciden con los archivos de `dist\`. El contrato completo y el flujo recomendado están en `docs\ACTUALIZACIONES.md`.
-- **No implementado en la app 1.4.0**: cliente de comprobación, descarga, verificación, instalación y reinicio. La app no consulta GitHub, no descarga actualizaciones y no se actualiza sola. `update.json` es el contrato y el activo de release para una implementación futura.
+- `updates\update.schema.json` define el formato v1 del manifiesto; `tools\New-UpdateManifest.ps1` lo genera con los tres activos y sus tamaños y SHA-256 reales. `build.ps1` toma la versión del `.csproj`, compila el ayudante con `csc.exe` de .NET Framework 4.8, crea `SHA256SUMS-1.5.0.txt` y genera `dist\update.json`. El esquema v1 y el manifiesto final se validaron con JSON Schema 2020-12; los tamaños y hashes del manifiesto coinciden con los archivos finales.
+- **Núcleo**: `UpdateProtocol`, `UpdateManifestParser`, `UpdateFeedClient` y `UpdateDownloader` implementan la URL fija del repositorio, el lector estricto, el límite de tamaño, la lista de hosts HTTPS permitidos, las redirecciones controladas, la descarga a `.part`, el progreso y la verificación por tamaño y SHA-256. Se probaron con HTTP simulado y con el archivo de manifiesto público.
+- **App**: `UpdateManager` mantiene el estado, comprueba la versión de ensamblado contra la del manifiesto, detecta si es copia instalada por la presencia de `unins000.exe`, restringe `%ProgramData%\Aorus15GThermal\Updates` a Administradores/SYSTEM, reutiliza un instalador ya verificado y lanza el ayudante. La tarjeta de **Sistema** permite buscar, descargar, ver la release y activar o desactivar la comprobación automática; el estado y la fecha del último intento se guardan en `settings.json` v5.
+- **Ayudante**: `Aorus15GThermal.Updater.exe` (13 KB, .NET Framework 4.x, incluido en ZIP e instalador) espera a que termine el proceso padre, comprueba de nuevo el SHA-256, valida que el instalador esté en `ProgramData\Aorus15GThermal\Updates`, ejecuta `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP-`, relanza la app y limpia el instalador temporal. Si falla, muestra el motivo e intenta relanzar la versión anterior.
+- **Pruebas automáticas**: 5 de lógica para el actualizador (manifiesto, versiones, descargas válidas e inválidas, redirecciones y límites) y 3 de integración de la app (detección instalada/portátil, consulta y descarga simuladas con reutilización, y rechazo en copia portátil). Resultado global: **46 de lógica y 10 de integración**, todas correctas.
+- **Ayudante, prueba simulada**: se compiló un instalador y una app ficticios; el ayudante verificó el hash, esperó el cierre del proceso padre (1,8 s), ejecutó el instalador después del cierre, lanzó la app de prueba, registró el resultado en `updater.log` y borró el instalador temporal.
+- **Ayudante con instalador real**: se ejecutó con el instalador 1.5.0 en variante de prueba sin elevación. Instaló la 1.5.0.0 con 16 archivos de documentación y el ayudante, relanzó la app ficticia y el desinstalador de prueba dejó la carpeta y el menú Inicio limpios. El instalador conserva los ajustes de `ProgramData`.
+- **Pendiente**: en un equipo con elevación interactiva, instalar la 1.5.0 en `C:\Program Files`, publicar una versión estable superior y completar desde la interfaz el ciclo Buscar → Descargar → Instalar y reiniciar, incluyendo UAC real, cancelación de UAC, error de hash, pérdida de red, restauración de Normal y energía, reinicio automático y actualización con la tarea de inicio activa.
 
 ## 6. Pendiente de prueba en el AORUS 15G YC físico
 
@@ -213,6 +225,8 @@ Estas comprobaciones no se pudieron hacer en el equipo de desarrollo:
 16. El inicio con Windows desde la app elevada: creación real de la tarea con `RunLevel` alto, arranque en el siguiente inicio de sesión sin UAC, apertura de la instancia existente, cambio de ruta del ejecutable y eliminación de la tarea.
 17. El enlace de energía en el AORUS con perfiles reales y automatización: que los cambios de perfil cambien el modo de Windows, que se restaure al desactivar o cerrar y cómo se comporta si la app se cierra de forma forzada.
 18. La convivencia del HUD, del registro y de la tarea programada con las políticas de seguridad o antivirus del equipo del usuario.
+19. La actualización automática completa desde una copia instalada en `Program Files` con UAC real y una release estable superior, incluyendo cancelación de UAC, error de hash, pérdida de red, reinicio automático y convivencia con la tarea de inicio con Windows.
+20. La actualización real entre dos releases estables (1.5.0 → 1.5.1) en el AORUS físico, dejando la app cerrada y el perfil Normal restaurado durante el cambio.
 
 ### Lista de comprobación en el portátil
 
@@ -240,16 +254,18 @@ Estas comprobaciones no se pudieron hacer en el equipo de desarrollo:
 22. Mover la app a una carpeta solo de administradores, activar **Iniciar con Windows en la bandeja**, cerrar sesión y volver a entrar: debe arrancar oculto sin UAC. Abrir la app de nuevo y comprobar que aparece la ventana existente. Desactivar la opción y confirmar que la tarea desaparece del Programador de tareas.
 23. Activar el **enlace de energía de Windows** y cambiar Normal → Silencioso → Gaming → Normal: comprobar en Windows que el modo cambia a Equilibrado → Mejor eficiencia → Mejor rendimiento → Equilibrado. Desactivar el enlace o cerrar la app y verificar que vuelve el modo original.
 24. Revisar que el cierre normal de la app restaura Normal en el firmware, restaura el modo de energía enlazado y cierra el CSV; si se fuerza el cierre, comprobar el estado en que queda el sistema.
+25. En **Sistema → Actualizaciones**, comprobar “Estás al día” con la 1.5.0. Cuando exista una versión estable superior, probar Buscar → Descargar → Instalar y reiniciar, aceptar la confirmación y comprobar que la app se cierra, instala, se vuelve a abrir con la versión nueva y conserva ajustes, HUD, inicio con Windows y modo de energía original. Repetir con la tarea de inicio activa.
+26. En una copia portátil, comprobar que detecta la versión nueva sin descargar ni instalar, que **Ver release** abre GitHub y que desactivar **Automática** evita las comprobaciones tras reiniciar.
 
 Si el paso 1 no muestra las clases WMI, no continuar con los perfiles Manual/Turbo ni con la calibración.
 
 ## 7. Artefactos y hashes
 
-- Distribución portátil: `dist\Aorus15GThermal-1.4.0-win-x64.zip`.
-- Instalador: `dist\Aorus15GThermal-Setup-1.4.0.exe`.
-- Manifiesto para el futuro actualizador: `dist\update.json`.
-- Hashes de la release (instalador, ZIP, ejecutable y manifiesto): `dist\SHA256SUMS-1.4.0.txt`.
+- Distribución portátil: `dist\Aorus15GThermal-1.5.0-win-x64.zip` (incluye la app, el ayudante, documentación, capturas y licencias).
+- Instalador: `dist\Aorus15GThermal-Setup-1.5.0.exe`.
+- Manifiesto del actualizador: `dist\update.json`.
+- Hashes de la release (instalador, ZIP, ejecutable y manifiesto): `dist\SHA256SUMS-1.5.0.txt`.
 - SHA-256 del ejecutable: `dist\Aorus15GThermal\SHA256SUMS.txt` (también dentro del ZIP).
-- SHA-256 del ZIP: `dist\Aorus15GThermal-1.4.0-win-x64.zip.sha256`, junto al ZIP.
-- SHA-256 del instalador: `dist\Aorus15GThermal-Setup-1.4.0.exe.sha256`, junto al instalador.
+- SHA-256 del ZIP: `dist\Aorus15GThermal-1.5.0-win-x64.zip.sha256`, junto al ZIP.
+- SHA-256 del instalador: `dist\Aorus15GThermal-Setup-1.5.0.exe.sha256`, junto al instalador.
 - El ejecutable no está firmado con un certificado de código; SmartScreen puede mostrar un aviso. Verifica el hash antes de ejecutarlo.

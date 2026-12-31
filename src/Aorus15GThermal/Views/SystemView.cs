@@ -34,9 +34,21 @@ public sealed class SystemView : UserControl
     private readonly ToggleSwitch _logToggle;
     private readonly ThemedButton _exportButton;
     private readonly ThemedButton _folderButton;
+    private readonly CardPanel _updateCard;
+    private readonly Label _updateTitle;
+    private readonly Label _updateAutoLabel;
+    private readonly ToggleSwitch _updateAutoToggle;
+    private readonly Label _updateVersion;
+    private readonly Label _updateStatus;
+    private readonly Label _updateDetail;
+    private readonly ThemedProgressBar _updateProgress;
+    private readonly Label _updateLast;
+    private readonly ThemedButton _updateCheckButton;
+    private readonly ThemedButton _updateActionButton;
     private readonly System.Windows.Forms.Timer _refreshTimer;
     private bool _syncing;
     private bool _startBusy;
+    private bool _updateActionBusy;
 
     public SystemView(MainForm host)
     {
@@ -130,13 +142,48 @@ public sealed class SystemView : UserControl
             _logToggle, _exportButton, _folderButton
         });
 
-        Controls.AddRange(new Control[] { _interfaceCard, _powerCard, _logCard });
+        _updateCard = new CardPanel { BackColor = Theme.Card };
+        _updateTitle = CardLabel("ACTUALIZACIONES", Theme.Font(10.5f, FontStyle.Bold), Theme.Text);
+        _updateAutoLabel = CardLabel("Automática", Theme.Font(8f), Theme.Muted);
+        _updateAutoToggle = new ToggleSwitch { BackColor = Theme.Card };
+        _updateAutoToggle.CheckedChanged += (_, _) =>
+        {
+            if (_syncing) return;
+            _host.SetAutoUpdateCheckEnabled(_updateAutoToggle.Checked);
+            RefreshUpdates();
+        };
+        _updateVersion = CardLabel("Versión instalada: —", Theme.Font(8.4f), Theme.Muted);
+        _updateStatus = CardLabel("Sin comprobar", Theme.Font(11f, FontStyle.Bold), Theme.Text);
+        _updateDetail = CardLabel(
+            "Pulsa Buscar actualizaciones para consultar la última release estable.",
+            Theme.Font(8.25f), Theme.Muted);
+        _updateProgress = new ThemedProgressBar
+        {
+            BackColor = Theme.Card,
+            AccentColor = Theme.Accent,
+            Visible = false
+        };
+        _updateLast = CardLabel("Última comprobación: nunca.", Theme.Font(7.9f), Theme.Faint);
+        _updateCheckButton = MakeButton("Buscar actualizaciones", ButtonKind.Secondary, 170);
+        _updateCheckButton.Font = Theme.Font(8.4f, FontStyle.Bold);
+        _updateCheckButton.Click += async (_, _) => await CheckForUpdatesAsync();
+        _updateActionButton = MakeButton("Ver release", ButtonKind.Primary, 170);
+        _updateActionButton.Font = Theme.Font(8.4f, FontStyle.Bold);
+        _updateActionButton.Click += async (_, _) => await RunUpdateActionAsync();
+        _updateCard.Controls.AddRange(new Control[]
+        {
+            _updateTitle, _updateAutoLabel, _updateAutoToggle, _updateVersion, _updateStatus,
+            _updateDetail, _updateProgress, _updateLast, _updateCheckButton, _updateActionButton
+        });
+
+        Controls.AddRange(new Control[] { _interfaceCard, _powerCard, _logCard, _updateCard });
         _refreshTimer = new System.Windows.Forms.Timer { Interval = 1000 };
         _refreshTimer.Tick += (_, _) => RefreshLive();
         _refreshTimer.Start();
         UpdateState(host.Controller.State);
         RefreshStartWithWindowsStatus();
         RefreshLive();
+        RefreshUpdates();
     }
 
     private static Label CardLabel(string text, Font font, Color color) => new()
@@ -162,6 +209,7 @@ public sealed class SystemView : UserControl
     {
         RefreshStartWithWindowsStatus();
         RefreshLive();
+        RefreshUpdates();
     }
 
     public void UpdateState(ThermalState state)
@@ -209,6 +257,7 @@ public sealed class SystemView : UserControl
             _syncing = false;
         }
         UpdatePowerText();
+        RefreshUpdates();
     }
 
     private void RefreshLogging()
@@ -341,6 +390,117 @@ public sealed class SystemView : UserControl
         }
     }
 
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_updateActionBusy) return;
+        await _host.CheckForUpdatesAsync(manual: true);
+        if (!IsDisposed) RefreshUpdates();
+    }
+
+    private async Task RunUpdateActionAsync()
+    {
+        if (_updateActionBusy) return;
+        var status = _host.GetUpdateStatus();
+        if (status.IsBusy) return;
+        _updateActionBusy = true;
+        try
+        {
+            if (status.Phase == UpdatePhase.Available && status.IsInstalledCopy)
+                await _host.DownloadUpdateAsync();
+            else if (status.Phase == UpdatePhase.ReadyToInstall)
+                await _host.InstallUpdateAsync();
+            else
+                _host.OpenUpdateReleasePage();
+        }
+        catch (Exception ex)
+        {
+            _host.ShowToast("No se pudo continuar con la actualización: " + ex.Message, LogLevel.Error);
+        }
+        finally
+        {
+            _updateActionBusy = false;
+            if (!IsDisposed) RefreshUpdates();
+        }
+    }
+
+    public void RefreshUpdates()
+    {
+        if (IsDisposed || _updateStatus is null || _updateActionButton is null) return;
+        var status = _host.GetUpdateStatus();
+        var settings = _host.Controller.SnapshotSettings();
+        if (_updateAutoToggle.Checked != settings.AutoUpdateCheckEnabled)
+        {
+            _syncing = true;
+            _updateAutoToggle.Checked = settings.AutoUpdateCheckEnabled;
+            _syncing = false;
+        }
+        _updateAutoToggle.Enabled = !_host.IsDemo && !status.IsBusy && !_updateActionBusy;
+        _updateAutoToggle.Invalidate();
+        _updateVersion.Text = $"Versión instalada v{status.CurrentVersionText} · canal estable";
+        _updateStatus.Text = status.Headline;
+        _updateStatus.ForeColor = status.Phase switch
+        {
+            UpdatePhase.UpToDate => Theme.Green,
+            UpdatePhase.Available or UpdatePhase.ReadyToInstall => Theme.Accent,
+            UpdatePhase.Checking or UpdatePhase.Downloading or UpdatePhase.Installing => Theme.Accent,
+            UpdatePhase.Error => Theme.Amber,
+            _ => Theme.Muted
+        };
+        _updateDetail.Text = status.Detail;
+        _updateDetail.ForeColor = status.Phase == UpdatePhase.Error || status.Error is not null
+            ? Theme.Amber
+            : Theme.Muted;
+        _updateProgress.Visible = status.Phase == UpdatePhase.Downloading && status.Progress is not null;
+        if (status.Progress is double progress) _updateProgress.Value = progress;
+        _updateLast.Text = settings.LastUpdateCheckUtc is DateTime last
+            ? "Última comprobación: " + last.ToLocalTime().ToString("dd/MM/yyyy HH:mm") + "."
+            : "Última comprobación: nunca.";
+        _updateCheckButton.Enabled = !_host.IsDemo && !status.IsBusy && !_updateActionBusy;
+
+        string actionText;
+        ButtonKind actionKind;
+        var actionEnabled = !status.IsBusy && !_updateActionBusy;
+        switch (status.Phase)
+        {
+            case UpdatePhase.Available when status.IsInstalledCopy:
+                actionText = "Descargar";
+                actionKind = ButtonKind.Primary;
+                break;
+            case UpdatePhase.Available:
+                actionText = "Ver release";
+                actionKind = ButtonKind.Primary;
+                break;
+            case UpdatePhase.ReadyToInstall:
+                actionText = "Instalar y reiniciar";
+                actionKind = ButtonKind.Primary;
+                actionEnabled = actionEnabled && status.IsInstalledCopy;
+                break;
+            case UpdatePhase.Downloading:
+                actionText = "Descargando…";
+                actionKind = ButtonKind.Secondary;
+                actionEnabled = false;
+                break;
+            case UpdatePhase.Checking:
+                actionText = "Comprobando…";
+                actionKind = ButtonKind.Secondary;
+                actionEnabled = false;
+                break;
+            case UpdatePhase.Installing:
+                actionText = "Instalando…";
+                actionKind = ButtonKind.Secondary;
+                actionEnabled = false;
+                break;
+            default:
+                actionText = "Ver release";
+                actionKind = ButtonKind.Secondary;
+                break;
+        }
+        _updateActionButton.Text = actionText;
+        _updateActionButton.Kind = actionKind;
+        _updateActionButton.Enabled = actionEnabled;
+        _updateActionButton.Invalidate();
+    }
+
     protected override void OnLayout(LayoutEventArgs e)
     {
         base.OnLayout(e);
@@ -352,7 +512,11 @@ public sealed class SystemView : UserControl
         var rightWidth = Math.Max(310, w - leftWidth - gap);
         _interfaceCard.SetBounds(0, 0, leftWidth, interfaceHeight);
         _powerCard.SetBounds(0, interfaceHeight + gap, leftWidth, Math.Max(180, Height - interfaceHeight - gap));
-        _logCard.SetBounds(leftWidth + gap, 0, rightWidth, Height);
+        var logHeight = Math.Max(352, Height - 274);
+        _logCard.SetBounds(leftWidth + gap, 0, rightWidth, logHeight);
+        var updateTop = logHeight + gap;
+        var updateHeight = Math.Max(228, Height - updateTop);
+        _updateCard.SetBounds(leftWidth + gap, updateTop, rightWidth, updateHeight);
 
         _interfaceTitle.SetBounds(20, 14, leftWidth - 40, 24);
         _hudLabel.SetBounds(20, 48, leftWidth - 100, 24);
@@ -379,10 +543,23 @@ public sealed class SystemView : UserControl
         _logSummary.SetBounds(20, 152, rightWidth - 40, 50);
         _logPath.SetBounds(20, 208, rightWidth - 40, 52);
         _logError.SetBounds(20, 262, rightWidth - 40, 22);
-        var buttonY = Math.Max(300, Height - 54);
+        var buttonY = Math.Max(300, _logCard.Height - 54);
         var half = (rightWidth - 40 - 10) / 2;
         _exportButton.SetBounds(20, buttonY, half, 38);
         _folderButton.SetBounds(30 + half, buttonY, half, 38);
+
+        _updateTitle.SetBounds(20, 14, rightWidth - 180, 24);
+        _updateAutoLabel.SetBounds(rightWidth - 154, 13, 76, 20);
+        _updateAutoToggle.SetBounds(rightWidth - 72, 9, 52, 28);
+        _updateVersion.SetBounds(20, 42, rightWidth - 40, 18);
+        _updateStatus.SetBounds(20, 62, rightWidth - 40, 24);
+        _updateDetail.SetBounds(20, 88, rightWidth - 40, 34);
+        _updateProgress.SetBounds(20, 126, rightWidth - 40, 8);
+        _updateLast.SetBounds(20, 140, rightWidth - 40, 18);
+        var updateButtonWidth = (rightWidth - 40 - 10) / 2;
+        var updateButtonY = _updateCard.Height - 48;
+        _updateCheckButton.SetBounds(20, updateButtonY, updateButtonWidth, 34);
+        _updateActionButton.SetBounds(30 + updateButtonWidth, updateButtonY, updateButtonWidth, 34);
     }
 
     protected override void Dispose(bool disposing)

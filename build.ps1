@@ -3,6 +3,7 @@
 [CmdletBinding()]
 param(
     [string]$Dotnet = "",
+    [string]$Csc = "",
     [switch]$SkipTests
 )
 
@@ -25,6 +26,14 @@ $env:DOTNET_NOLOGO = "1"
 $project = Join-Path $root "src\Aorus15GThermal\Aorus15GThermal.csproj"
 $tests = Join-Path $root "tests\Aorus15GThermal.Tests\Aorus15GThermal.Tests.csproj"
 $appTests = Join-Path $root "tests\Aorus15GThermal.AppTests\Aorus15GThermal.AppTests.csproj"
+[xml]$projectXml = Get-Content -LiteralPath $project -Raw
+$version = [string]($projectXml.Project.PropertyGroup |
+    ForEach-Object { $_.Version } |
+    Where-Object { $_ } |
+    Select-Object -First 1)
+if ($version -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') {
+    throw "La version del proyecto no tiene el formato X.Y.Z: $version"
+}
 
 if (-not $SkipTests) {
     Write-Host "== Ejecutando pruebas de logica =="
@@ -37,10 +46,10 @@ if (-not $SkipTests) {
 
 $distRoot = Join-Path $root "dist"
 $dist = Join-Path $distRoot "Aorus15GThermal"
-$zip = Join-Path $distRoot "Aorus15GThermal-1.4.0-win-x64.zip"
-$setup = Join-Path $distRoot "Aorus15GThermal-Setup-1.4.0.exe"
+$zip = Join-Path $distRoot "Aorus15GThermal-$version-win-x64.zip"
+$setup = Join-Path $distRoot "Aorus15GThermal-Setup-$version.exe"
 $updateManifest = Join-Path $distRoot "update.json"
-$releaseChecksums = Join-Path $distRoot "SHA256SUMS-1.4.0.txt"
+$releaseChecksums = Join-Path $distRoot "SHA256SUMS-$version.txt"
 $installerBuilt = $false
 
 # Solo se recrea nuestra carpeta generada de distribucion.
@@ -61,6 +70,30 @@ Write-Host "== Publicando ejecutable autocontenido =="
     -o $dist
 if ($LASTEXITCODE -ne 0) { throw "Fallo la publicacion." }
 
+Write-Host "== Compilando ayudante de actualizacion =="
+if (-not $Csc) {
+    foreach ($candidate in @(
+        (Join-Path $env:WINDIR "Microsoft.NET\Framework64\v4.0.30319\csc.exe"),
+        (Join-Path $env:WINDIR "Microsoft.NET\Framework\v4.0.30319\csc.exe"))) {
+        if (Test-Path -LiteralPath $candidate) {
+            $Csc = $candidate
+            break
+        }
+    }
+    if (-not $Csc) {
+        $cmd = Get-Command csc.exe -ErrorAction SilentlyContinue
+        if ($cmd) { $Csc = $cmd.Source }
+    }
+}
+if (-not $Csc -or -not (Test-Path -LiteralPath $Csc)) {
+    throw "No se encontro csc.exe de .NET Framework 4.x, necesario para compilar el ayudante de actualizacion."
+}
+$updaterSource = Join-Path $root "src\Aorus15GThermal.Updater\Program.cs"
+$updaterExe = Join-Path $dist "Aorus15GThermal.Updater.exe"
+& $Csc /nologo /target:winexe /codepage:65001 /optimize+ "/out:$updaterExe" /reference:System.Windows.Forms.dll $updaterSource
+if ($LASTEXITCODE -ne 0) { throw "Fallo la compilacion del ayudante de actualizacion." }
+if (-not (Test-Path -LiteralPath $updaterExe)) { throw "No se genero el ayudante de actualizacion." }
+
 Write-Host "== Copiando documentacion y licencias =="
 Copy-Item -LiteralPath (Join-Path $root "LICENSE.txt") -Destination (Join-Path $dist "LICENSE.txt") -Force
 Copy-Item -LiteralPath (Join-Path $root "AVISOS-TERCEROS.txt") -Destination (Join-Path $dist "AVISOS-TERCEROS.txt") -Force
@@ -78,7 +111,7 @@ Write-Host "== Creando ZIP =="
 if (Test-Path -LiteralPath $zip) { Remove-Item -LiteralPath $zip -Force }
 Compress-Archive -LiteralPath $dist -DestinationPath $zip -CompressionLevel Optimal
 $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash
-"$zipHash  Aorus15GThermal-1.4.0-win-x64.zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ASCII
+"$zipHash  Aorus15GThermal-$version-win-x64.zip" | Set-Content -LiteralPath "$zip.sha256" -Encoding ASCII
 Write-Host ("OK: " + $zip)
 Write-Host ("SHA256 EXE: " + $exeHash)
 Write-Host ("SHA256 ZIP: " + $zipHash)
@@ -95,17 +128,17 @@ if (Test-Path -LiteralPath $iscc) {
     & $iscc (Join-Path $root "installer\Aorus15GThermal.iss")
     if ($LASTEXITCODE -ne 0) { throw "Fallo la compilacion del instalador." }
     $setupHash = (Get-FileHash -LiteralPath $setup -Algorithm SHA256).Hash
-    "$setupHash  Aorus15GThermal-Setup-1.4.0.exe" | Set-Content -LiteralPath "$setup.sha256" -Encoding ASCII
+    "$setupHash  Aorus15GThermal-Setup-$version.exe" | Set-Content -LiteralPath "$setup.sha256" -Encoding ASCII
     $installerBuilt = $true
     Write-Host ("SHA256 SETUP: " + $setupHash)
 } else {
     Write-Host "AVISO: no se encontro ISCC.exe; se omite el instalador. Instala Inno Setup 6 o usa analysis\innosetup6-extracted\app\ISCC.exe."
 }
 
-# Manifiesto que consumira el futuro autoactualizador y hashes de la release.
+# Manifiesto que consume el autoactualizador y hashes de la release.
 if ($installerBuilt) {
     Write-Host "== Generando manifiesto de actualizacion =="
-    & (Join-Path $root "tools\New-UpdateManifest.ps1") -Version "1.4.0" -DistDirectory $distRoot -OutputPath $updateManifest
+    & (Join-Path $root "tools\New-UpdateManifest.ps1") -Version $version -DistDirectory $distRoot -OutputPath $updateManifest
     if (-not (Test-Path -LiteralPath $updateManifest)) {
         throw "No se genero update.json."
     }

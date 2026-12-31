@@ -1036,6 +1036,16 @@ public sealed class ThermalController : IDisposable
         lock (_gate) _settings.PowerModeLinkEnabled = enabled;
     }
 
+    public void UpdateAutoUpdateCheckEnabled(bool enabled)
+    {
+        lock (_gate) _settings.AutoUpdateCheckEnabled = enabled;
+    }
+
+    public void UpdateLastUpdateCheckUtc(DateTime? utc)
+    {
+        lock (_gate) _settings.LastUpdateCheckUtc = utc?.ToUniversalTime();
+    }
+
     /// <summary>
     /// Actualiza los perfiles automáticos y la duración por defecto de Fn+F1.
     /// Al activar o cambiar los perfiles de energía, se reevalúa el estado actual.

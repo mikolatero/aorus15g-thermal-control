@@ -87,6 +87,8 @@ public sealed class AppSettings
     public bool ShowHud { get; set; }
     public bool ThermalLoggingEnabled { get; set; }
     public bool PowerModeLinkEnabled { get; set; }
+    public bool AutoUpdateCheckEnabled { get; set; } = true;
+    public DateTime? LastUpdateCheckUtc { get; set; }
 
     public AppSettings Clone() => new()
     {
@@ -108,7 +110,9 @@ public sealed class AppSettings
         CurveCalibrationStageSeconds = CurveCalibrationStageSeconds,
         ShowHud = ShowHud,
         ThermalLoggingEnabled = ThermalLoggingEnabled,
-        PowerModeLinkEnabled = PowerModeLinkEnabled
+        PowerModeLinkEnabled = PowerModeLinkEnabled,
+        AutoUpdateCheckEnabled = AutoUpdateCheckEnabled,
+        LastUpdateCheckUtc = LastUpdateCheckUtc
     };
 }
 
