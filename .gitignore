@@ -1,0 +1,28 @@
+# Salidas de compilacion y proyectos locales
+**/bin/
+**/obj/
+**/publish/
+.vs/
+*.user
+
+# Distribucion y material de analisis local: no se versionan.
+/dist/
+/analysis/
+
+# Material de GIGABYTE/BIOS: nunca debe entrar en el repositorio.
+/ControlCenter_Ver_*.exe
+/AORUS_15G_YXKVC_BIOS_*.exe
+/nb-bios-*.zip
+/nb-driver-*.zip
+/controlcenter_listing.txt
+
+# Binarios y archivos comprimidos: los propios se publican como assets de Release.
+*.exe
+*.dll
+*.pdb
+*.zip
+*.7z
+*.msi
+*.rom
+*.bin
+*.log

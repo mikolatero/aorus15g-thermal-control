@@ -1,0 +1,151 @@
+AORUS 15G · Thermal Control 1.4.0
+=================================
+
+Control de temperatura y ventiladores para el AORUS 15G YC, sin depender de
+la aplicación ControlCenter de GIGABYTE.
+
+INSTALACIÓN
+-----------
+Instalador (recomendado):
+1. Ejecuta Aorus15GThermal-Setup-1.4.0.exe y acepta la elevación de administrador.
+2. Instala en C:\Program Files\Aorus15GThermal y crea accesos directos. Puedes
+   marcar el acceso directo en el escritorio y ejecutar la app al terminar.
+3. Para desinstalar, usa Configuración -> Aplicaciones o el acceso Desinstalar.
+   El desinstalador elimina la tarea Aorus15GThermal si el inicio con Windows
+   estaba activado; los ajustes, logs y CSV de ProgramData se conservan.
+
+ZIP portátil:
+1. Descomprime el ZIP en una carpeta local (por ejemplo, C:\Tools\Aorus15GThermal).
+2. Ejecuta Aorus15GThermal.exe. Windows pedirá permisos de administrador:
+   son necesarios para acceder a la interfaz ACPI-WMI del firmware.
+
+En ambas formas la app arranca siempre en el perfil Normal del firmware. Después
+aplica el perfil automático de alimentación si lo tienes configurado.
+
+USO BÁSICO
+----------
+- Resumen: temperaturas de CPU/GPU, RPM, perfil activo y gráfica de 6 minutos.
+- Ventiladores: Normal, Silencioso, Gaming, Turbo, Manual 30-100 % y Auto limitado.
+- Mi curva: curva temperatura -> velocidad editable, guardián térmico y opción
+  de restaurar Normal al cerrar.
+- Calibrar curva: benchmark de CPU por fases (25, 50, 75 y 100 %) que busca la
+  velocidad mínima de ventilador que mantiene el objetivo (70-85 °C) y aplica
+  y guarda la curva obtenida. Permite restaurar la curva anterior.
+- Automatizar: perfil al enchufar/desenchufar, reglas por juego (.exe en primer
+  plano), preferencia de bandeja y duración del máximo temporal.
+- Test térmico: carga de CPU de 30 s, 1 min o 3 min; mide pico, media, RPM,
+  frecuencia y enfriamiento; detecta limitación térmica de forma orientativa
+  y exporta el resultado a CSV.
+- Diagnóstico: informe de WMI, sensores, configuración y registro.
+- Sistema: HUD compacto, inicio con Windows, modo de energía y registro térmico.
+- El botón ámbar "Normal" de la cabecera devuelve el control al firmware. Si
+  se pulsa durante una calibración, la detiene y vuelve a Normal.
+
+HUD, REGISTRO TÉRMICO, INICIO Y ENERGÍA
+---------------------------------------
+- HUD compacto: ventanita siempre encima con CPU, GPU, perfil, salida y RPM.
+  Se activa en Sistema o en el menú de la bandeja. Se arrastra con el botón
+  izquierdo, el derecho abre el menú de perfiles y el doble clic abre la app.
+  La "×" lo oculta. No aparece en la barra de tareas ni en Alt+Tab.
+- Registro térmico continuo: activa el interruptor "Registrar térmicamente cada
+  2 s" en Sistema. Escribe un CSV diario en
+  %ProgramData%\Aorus15GThermal\logs\thermal-YYYYMMDD.csv con CPU, GPU, RPM,
+  perfil, salida, guardián, máximo temporal, calibración, test térmico,
+  alimentación, carga y frecuencias. Puedes exportarlo desde Sistema y abrir la
+  carpeta. Sigue registrando con la ventana oculta en la bandeja. El archivo no
+  se envía a Internet.
+- Inicio con Windows en la bandeja: activa la opción en Sistema. Crea una tarea
+  programada al iniciar sesión para tu usuario con privilegios altos y sin pedir
+  UAC, que arranca la app con --tray (oculta en la bandeja). Si vuelves a abrir
+  la app, se muestra la ventana que ya estaba abierta. Si más adelante mueves o
+  borras la carpeta de la app, desactiva antes la opción; si no, elimina la
+  tarea "Aorus15GThermal" desde el Programador de tareas.
+  Para mayor seguridad, guarda la app en una carpeta que solo puedan modificar
+  los administradores; si está en tu carpeta de usuario, la app avisa antes de
+  crear la tarea.
+- Modo de energía de Windows enlazado: opcional. Aplica Mejor eficiencia con
+  Silencioso, Equilibrado con Normal/Manual/Auto limitado/Mi curva y Mejor
+  rendimiento con Gaming/Turbo. Al desactivar el enlace o cerrar la app se
+  restaura el modo que estaba activo al iniciarla. Afecta al rendimiento y
+  consumo de todas las aplicaciones; no cambia los límites de potencia ni el
+  perfil del firmware. No se aplica en modo demo ni en equipos donde Windows no
+  exponga la API de modos de energía.
+
+CALIBRAR LA CURVA (CPU + GPU)
+-----------------------------
+- La calibración tarda 4 x (20, 30, 45 o 60 s) y puede prolongar una fase si la
+  temperatura aún no está dentro del objetivo. Durante el proceso no se pueden
+  cambiar perfiles ni pulsar Fn+F1; la automatización queda en pausa.
+- La curva se construye con la temperatura MAYOR entre CPU y GPU, la misma que
+  usa el controlador para gobernar los ventiladores. En el resultado se ven las
+  temperaturas máximas de CPU y GPU y las muestras en que la GPU fue la que
+  marcó el control.
+- La app NO genera carga de GPU propia. Para que el calor real de la GPU entre
+  en la calibración (por ejemplo, mientras juegas), mantén abierto tu juego o
+  un benchmark de GPU durante el benchmark de CPU. Si la GPU no está cargada,
+  la curva se basa principalmente en la CPU.
+- Al terminar se aplica y guarda la curva como "Mi curva". La curva anterior
+  queda disponible en "Restaurar curva anterior".
+- Límite de seguridad: la calibración se detiene si la temperatura alcanza el
+  límite calculado a partir del objetivo y del umbral del guardián (por defecto
+  90 °C con objetivo 80 °C y guardián a 93 °C). En ese caso se restaura Normal
+  y no se aplica ninguna curva nueva.
+- Durante la calibración no se puede cambiar el umbral del guardián ni editar
+  la curva en la pantalla Mi curva.
+
+Fn+F1 Y BANDEJA
+---------------
+- Fn+F1 activa un máximo temporal al 100 %. La primera pulsación guarda el
+  perfil actual; la segunda lo restaura. La duración por defecto se elige en
+  Automatizar (sin límite, 5, 10, 15 o 30 minutos).
+- El menú de la bandeja permite abrir la ventana, cambiar de perfil, lanzar un
+  máximo temporal de 5/10/15/30 minutos, cancelarlo, mostrar/ocultar el HUD o
+  salir de la aplicación.
+- Por defecto, cerrar la ventana NO cierra la app: la oculta en la bandeja y
+  sigue controlando los ventiladores. Para salir de verdad usa "Salir
+  (restaurar Normal)" en el menú de la bandeja. Si desactivas "Mantener en
+  bandeja al cerrar", el cierre normal restaura Normal y termina.
+- Si la app se cerrara de forma forzada estando en Manual o Turbo, vuelve a
+  abrirla (aplica Normal al iniciar) o reinicia el portátil.
+- Si Fn+F1 no responde, comprueba en Diagnóstico que aparece
+  "Atajo Fn+F1: activo". Si aparece como no disponible, el teclado no expone
+  el informe HID propietario esperado; no es un fallo de los ventiladores.
+
+PERFILES AUTOMÁTICOS
+--------------------
+- Con corriente / con batería: se aplica el perfil elegido al cambiar de fuente.
+- Reglas por juego: elige un .exe y un perfil. Se aplica cuando ese proceso
+  está en primer plano; al salir vuelve el perfil base (o el perfil anterior
+  si no hay perfil base configurado).
+- Si cambias de perfil manualmente mientras juegas, la app respeta tu elección
+  y no la revierte al salir del juego.
+- La automatización se suspende durante el máximo temporal, el test térmico y
+  la calibración de curva.
+
+TEST TÉRMICO
+------------
+- Es una carga intensiva de CPU. Mantén el portátil ventilado y no lo uses si
+  sospechas que la refrigeración está averiada.
+- Durante el test no se pueden cambiar perfiles; el guardián térmico sigue activo.
+- La detección de limitación térmica es orientativa: marca muestras con CPU
+  >= 90 °C y una caída sostenida >= 10 % de la frecuencia respecto al máximo.
+  Si no se puede leer la frecuencia, lo indica como "no determinada".
+- Cerrar la ventana a la bandeja durante un test lo cancela.
+- El CSV usa ";" como separador y la configuración regional para los decimales.
+
+ATAJOS
+------
+- Ctrl+1..8: Resumen, Ventiladores, Mi curva, Calibrar curva, Automatizar,
+  Test térmico, Diagnóstico y Sistema.
+- Fn+F1: máximo temporal de los ventiladores.
+
+LIMITACIONES
+------------
+Probada a nivel de lógica e interfaz en un equipo de desarrollo que NO es un
+AORUS 15G YC. El acceso WMI real, la respuesta de los ventiladores, NVAPI, los
+sensores, la recepción real de Fn+F1, la calibración con cargas reales de CPU
+y GPU y la creación de la tarea de inicio desde la app elevada deben validarse
+en tu portátil. Consulta docs/VERIFICACION.md.
+
+Licencia MIT. Incluye componentes de terceros; véase AVISOS-TERCEROS.txt y la
+carpeta licenses. Proyecto independiente, no afiliado a GIGABYTE ni AORUS.

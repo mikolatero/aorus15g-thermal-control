@@ -1,0 +1,103 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/mikolatero/aorus15g-thermal-control/main/updates/update.schema.json",
+  "title": "AORUS 15G Thermal Control · manifiesto de actualización",
+  "description": "Contrato v1 del activo update.json que se adjunta a cada release estable. La app 1.4.0 no incluye todavía un cliente de actualizaciones.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schemaVersion",
+    "appId",
+    "version",
+    "tag",
+    "channel",
+    "publishedAt",
+    "releasePage",
+    "assets"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1,
+      "description": "Versión del formato. Un cliente debe rechazar valores que no entienda."
+    },
+    "appId": {
+      "const": "Aorus15GThermal",
+      "description": "Identificador de la aplicación; evita aceptar el manifiesto de otro proyecto."
+    },
+    "version": {
+      "$ref": "#/$defs/version",
+      "description": "Versión semántica de la release, sin prefijo v ni sufijos."
+    },
+    "tag": {
+      "type": "string",
+      "pattern": "^v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$",
+      "description": "Etiqueta de Git/GitHub de la release."
+    },
+    "channel": {
+      "const": "stable"
+    },
+    "publishedAt": {
+      "type": "string",
+      "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+      "description": "Marca UTC generada al empaquetar."
+    },
+    "releasePage": {
+      "type": "string",
+      "pattern": "^https://github\\.com/mikolatero/aorus15g-thermal-control/releases/tag/v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "assets": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "installer",
+        "portableZip",
+        "portableExe"
+      ],
+      "properties": {
+        "installer": {
+          "$ref": "#/$defs/asset"
+        },
+        "portableZip": {
+          "$ref": "#/$defs/asset"
+        },
+        "portableExe": {
+          "$ref": "#/$defs/asset"
+        }
+      }
+    }
+  },
+  "$defs": {
+    "version": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "asset": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fileName",
+        "url",
+        "size",
+        "sha256"
+      ],
+      "properties": {
+        "fileName": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https://github\\.com/mikolatero/aorus15g-thermal-control/releases/download/v(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)/[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "size": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    }
+  }
+}

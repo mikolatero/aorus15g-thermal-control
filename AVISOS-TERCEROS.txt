@@ -1,0 +1,66 @@
+AORUS 15G · Thermal Control — Avisos de software de terceros
+============================================================
+
+Este proyecto es independiente y no está afiliado, patrocinado ni respaldado
+por GIGABYTE Technology Co., Ltd. ni por AORUS. Las marcas citadas pertenecen
+a sus respectivos propietarios.
+
+El ejecutable distribuye, sin modificaciones, los siguientes componentes.
+Los textos completos de MPL 2.0 y Apache 2.0 están en la carpeta "licenses".
+
+1. .NET Runtime 8.0 (win-x64)
+   Licencia: MIT
+   https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+
+2. Componentes de Microsoft .NET incluidos como dependencias:
+   System.Management 10.0.2
+   System.IO.Ports 10.0.3
+   System.Threading.AccessControl 10.0.3
+   System.CodeDom 10.0.2
+   runtime.native.System.IO.Ports 10.0.3
+   Licencia: MIT
+   https://github.com/dotnet/runtime/blob/main/LICENSE.TXT
+
+3. LibreHardwareMonitorLib 0.9.6
+   Licencia: Mozilla Public License 2.0 (MPL-2.0)
+   https://github.com/LibreHardwareMonitor/LibreHardwareMonitor
+   https://www.nuget.org/packages/LibreHardwareMonitorLib/0.9.6
+   Se usa como biblioteca local de sensores de respaldo. Incluye su propio
+   código de acceso de bajo nivel para sensores, que solo se inicializa si
+   faltan temperaturas o RPM del firmware. No se ha modificado la biblioteca.
+   El código fuente de la versión 0.9.6 está disponible en el repositorio
+   indicado y en el paquete NuGet.
+
+4. DiskInfoToolkit 1.1.2
+   Licencia: MPL-2.0
+   https://github.com/Blacktempel/DiskInfoToolkit
+   https://www.nuget.org/packages/DiskInfoToolkit/1.1.2
+
+5. RAMSPDToolkit-NDD 1.4.2
+   Licencia: MPL-2.0
+   https://github.com/Blacktempel/RAMSPDToolkit
+   https://www.nuget.org/packages/RAMSPDToolkit-NDD/1.4.2
+
+6. BlackSharp.Core 1.0.7
+   Licencia: MPL-2.0
+   https://github.com/Blacktempel/BlackSharp
+   https://www.nuget.org/packages/BlackSharp.Core/1.0.7
+
+7. HidSharp 2.6.4
+   Licencia: Apache License 2.0
+   Copyright 2010-2025 James F. Bellinger
+   http://software.seekye.com/hidsharp
+   https://www.nuget.org/packages/HidSharp/2.6.4
+
+8. Mono.Posix.NETStandard 1.0.0
+   Licencia: MIT (© Microsoft Corporation)
+   https://www.nuget.org/packages/Mono.Posix.NETStandard/1.0.0
+   https://go.microsoft.com/fwlink/?linkid=869050
+
+Los componentes 3 a 8 son dependencias de LibreHardwareMonitorLib. Aunque la
+aplicación no usa todas sus funciones, se incluyen dentro del ejecutable
+autocontenido y se redistribuyen sin cambios.
+
+La aplicación no incluye ni redistribuye ningún archivo de GIGABYTE/AORUS
+ControlCenter. El conocimiento de la interfaz ACPI-WMI se documenta en
+docs/ANALISIS_CONTROLCENTER.md.
