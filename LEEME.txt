@@ -1,4 +1,4 @@
-AORUS 15G · Thermal Control 1.5.0
+AORUS 15G · Thermal Control 1.6.0
 =================================
 
 Control de temperatura y ventiladores para el AORUS 15G YC, sin depender de
@@ -7,7 +7,7 @@ la aplicación ControlCenter de GIGABYTE.
 INSTALACIÓN
 -----------
 Instalador (recomendado):
-1. Ejecuta Aorus15GThermal-Setup-1.5.0.exe y acepta la elevación de administrador.
+1. Ejecuta Aorus15GThermal-Setup-1.6.0.exe y acepta la elevación de administrador.
 2. Instala en C:\Program Files\Aorus15GThermal y crea accesos directos. Puedes
    marcar el acceso directo en el escritorio y ejecutar la app al terminar.
 3. Para desinstalar, usa Configuración -> Aplicaciones o el acceso Desinstalar.
@@ -42,6 +42,8 @@ USO BÁSICO
 - Diagnóstico: informe de WMI, sensores, configuración y registro.
 - Sistema: HUD compacto, inicio con Windows, modo de energía, registro térmico
   y actualizaciones.
+- Brillo y sonido: control deslizante, botones -/+ y silencio, con indicadores
+  OSD en pantalla.
 - El botón ámbar "Normal" de la cabecera devuelve el control al firmware. Si
   se pulsa durante una calibración, la detiene y vuelve a Normal.
 
@@ -51,8 +53,8 @@ HUD, REGISTRO TÉRMICO, INICIO Y ENERGÍA
   Se activa en Sistema o en el menú de la bandeja. Se arrastra con el botón
   izquierdo, el derecho abre el menú de perfiles y el doble clic abre la app.
   La "×" lo oculta. No aparece en la barra de tareas ni en Alt+Tab.
-- Registro térmico continuo: activa el interruptor "Registrar térmicamente cada
-  2 s" en Sistema. Escribe un CSV diario en
+- Registro térmico continuo: activa el interruptor "Registro térmico continuo"
+  en Sistema. Escribe una fila cada segundo en un CSV diario en
   %ProgramData%\Aorus15GThermal\logs\thermal-YYYYMMDD.csv con CPU, GPU, RPM,
   perfil, salida, guardián, máximo temporal, calibración, test térmico,
   alimentación, carga y frecuencias. Puedes exportarlo desde Sistema y abrir la
@@ -75,6 +77,22 @@ HUD, REGISTRO TÉRMICO, INICIO Y ENERGÍA
   perfil del firmware. No se aplica en modo demo ni en equipos donde Windows no
   exponga la API de modos de energía.
 
+BRILLO Y SONIDO
+---------------
+- La página Brillo y sonido (Ctrl+9) tiene un control deslizante y botones de
+  -10 %/+10 % para el brillo, y de -5 %/+5 % para el volumen. El botón Silenciar
+  silencia o quita el silencio de la salida de audio predeterminada.
+- Al cambiar el brillo o el volumen aparece un OSD temporal arriba en el
+  centro, sin robar el foco a la ventana activa. Los botones "Probar indicador"
+  muestran el OSD sin modificar el equipo.
+- Las teclas Fn de brillo del portátil se atienden mediante el informe HID
+  propietario mientras la app esté abierta. Las teclas de volumen de Windows
+  cambian el volumen y la app muestra el indicador al recibir la notificación
+  de Core Audio.
+- El brillo usa la interfaz WMI estándar de la pantalla; si no está disponible,
+  usa el brillo del plan de energía activo. El volumen usa Core Audio.
+- En modo demo estos controles están desactivados.
+
 ACTUALIZACIONES
 ---------------
 - Desde la 1.5.0, la tarjeta Actualizaciones de Sistema consulta la última
@@ -87,7 +105,7 @@ ACTUALIZACIONES
 - La actualización automática solo está disponible en una copia instalada.
   En el ZIP portátil, "Ver release" abre GitHub para actualizar manualmente.
   En modo demo las actualizaciones están desactivadas.
-- La 1.5.0 indica "Estás al día" hasta que se publique una release estable
+- La 1.6.0 indica "Estás al día" hasta que se publique una release estable
   posterior. El instalador y el ejecutable no están firmados; comprueba el
   SHA-256 publicado si SmartScreen avisa. Los registros del ayudante están en
   %ProgramData%\Aorus15GThermal\logs\updater.log e install-<versión>.log.
@@ -156,8 +174,8 @@ TEST TÉRMICO
 
 ATAJOS
 ------
-- Ctrl+1..8: Resumen, Ventiladores, Mi curva, Calibrar curva, Automatizar,
-  Test térmico, Diagnóstico y Sistema.
+- Ctrl+1..9: Resumen, Ventiladores, Mi curva, Calibrar curva, Automatizar,
+  Test térmico, Diagnóstico, Sistema y Brillo y sonido.
 - Fn+F1: máximo temporal de los ventiladores.
 
 LIMITACIONES
@@ -170,6 +188,9 @@ en tu portátil. Consulta docs/VERIFICACION.md.
 El actualizador se probó con HTTP simulado y el ayudante con el instalador
 real en variante sin elevación; la actualización completa desde una copia en
 Program Files con UAC interactivo queda pendiente de validar.
+La lectura de las teclas Fn de brillo y el OSD de volumen deben validarse en
+el AORUS físico; el brillo WMI/plan de energía y el volumen Core Audio se
+probaron en el equipo de desarrollo.
 
 Licencia MIT. Incluye componentes de terceros; véase AVISOS-TERCEROS.txt y la
 carpeta licenses. Proyecto independiente, no afiliado a GIGABYTE ni AORUS.

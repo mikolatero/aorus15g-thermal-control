@@ -115,7 +115,7 @@ public sealed class SystemView : UserControl
         _logCard = new CardPanel { BackColor = Theme.Card };
         _logTitle = CardLabel("REGISTRO TÉRMICO CONTINUO", Theme.Font(10.5f, FontStyle.Bold), Theme.Text);
         _logHint = CardLabel(
-            "Escribe una fila cada 2 segundos (CPU, GPU, RPM, perfil, salida, guardián, alimentación y carga) en un CSV " +
+            "Escribe una fila cada segundo (CPU, GPU, RPM, perfil, salida, guardián, alimentación y carga) en un CSV " +
             "diario. Sigue funcionando con la ventana oculta en la bandeja.",
             Theme.Font(8.25f), Theme.Muted);
         _logStatus = CardLabel("Registro desactivado", Theme.Font(11f, FontStyle.Bold), Theme.Muted);
@@ -264,7 +264,7 @@ public sealed class SystemView : UserControl
     {
         if (IsDisposed) return;
         var stats = _host.ThermalLogger.GetStats();
-        _logStatus.Text = stats.Enabled ? "Registro activo · una fila cada 2 s" : "Registro desactivado";
+        _logStatus.Text = stats.Enabled ? "Registro activo · una fila cada 1 s" : "Registro desactivado";
         _logStatus.ForeColor = stats.Enabled ? Theme.Green : Theme.Muted;
         _logSamples.Text = $"{stats.SampleCount} muestras en esta sesión";
         _logPath.Text = stats.CurrentPath is null

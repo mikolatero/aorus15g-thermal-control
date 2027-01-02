@@ -6,10 +6,39 @@ namespace Aorus15GThermal.UI;
 
 public sealed class GaugeCard : Control
 {
-    public string Title { get; set; } = "CPU";
-    public string SubTitle { get; set; } = string.Empty;
-    public double? Value { get; set; }
-    public Color AccentColor { get; set; } = Theme.Accent;
+    private string _title = "CPU";
+    private string _subTitle = string.Empty;
+    private double? _value;
+    private Color _accentColor = Theme.Accent;
+
+    public string Title
+    {
+        get => _title;
+        set { if (_title == value) return; _title = value; Invalidate(); }
+    }
+
+    public string SubTitle
+    {
+        get => _subTitle;
+        set { if (_subTitle == value) return; _subTitle = value; Invalidate(); }
+    }
+
+    public double? Value
+    {
+        get => _value;
+        set
+        {
+            if (Nullable.Equals(_value, value)) return;
+            _value = value;
+            Invalidate();
+        }
+    }
+
+    public Color AccentColor
+    {
+        get => _accentColor;
+        set { if (_accentColor == value) return; _accentColor = value; Invalidate(); }
+    }
 
     public GaugeCard()
     {
@@ -81,7 +110,7 @@ public sealed class SparkChart : Control
 
     public void SetHistory(IReadOnlyList<HistoryPoint> history)
     {
-        _data = history.Count > 200 ? history.Skip(history.Count - 200).ToList() : history.ToList();
+        _data = history.Count > 400 ? history.Skip(history.Count - 400).ToList() : history.ToList();
         Invalidate();
     }
 
@@ -189,11 +218,41 @@ public sealed class SparkChart : Control
 
 public sealed class MetricCard : Control
 {
-    public string Title { get; set; } = string.Empty;
-    public string Value { get; set; } = "—";
-    public string Subtitle { get; set; } = string.Empty;
-    public string Glyph { get; set; } = "•";
-    public Color AccentColor { get; set; } = Theme.Accent;
+    private string _title = string.Empty;
+    private string _value = "—";
+    private string _subtitle = string.Empty;
+    private string _glyph = "•";
+    private Color _accentColor = Theme.Accent;
+
+    public string Title
+    {
+        get => _title;
+        set { if (_title == value) return; _title = value; Invalidate(); }
+    }
+
+    public string Value
+    {
+        get => _value;
+        set { if (_value == value) return; _value = value; Invalidate(); }
+    }
+
+    public string Subtitle
+    {
+        get => _subtitle;
+        set { if (_subtitle == value) return; _subtitle = value; Invalidate(); }
+    }
+
+    public string Glyph
+    {
+        get => _glyph;
+        set { if (_glyph == value) return; _glyph = value; Invalidate(); }
+    }
+
+    public Color AccentColor
+    {
+        get => _accentColor;
+        set { if (_accentColor == value) return; _accentColor = value; Invalidate(); }
+    }
 
     public MetricCard()
     {

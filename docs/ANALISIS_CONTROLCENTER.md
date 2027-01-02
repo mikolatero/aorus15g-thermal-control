@@ -6,7 +6,7 @@ El instalador aportado es un paquete NSIS autocontenido de **ControlCenter 25.11
 
 La aplicación nueva reproduce las recetas WMI relevantes, aplica límites de seguridad y añade una curva de temperatura propia en espacio de usuario. No carga ni redistribuye binarios de ControlCenter.
 
-El atajo **Fn+F1** tampoco es una orden directa del EC: el teclado envía un informe HID propietario y es la aplicación quien lo escucha y ordena el 100 %. La nueva aplicación implementa ese mismo canal con raw input de Windows; el detalle está en la sección 3.6.
+El atajo **Fn+F1** tampoco es una orden directa del EC: el teclado envía un informe HID propietario y es la aplicación quien lo escucha y ordena el 100 %. La nueva aplicación implementa ese mismo canal con raw input de Windows; el detalle está en la sección 3.6. El **brillo y el volumen** siguen el mismo patrón: las teclas de brillo llegan como informes HID propietarios y las de volumen las gestiona Windows; el OSD original es un ejecutable aparte que solo muestra el indicador (sección 3.7).
 
 ## 1. Muestras analizadas
 
@@ -102,7 +102,7 @@ La nueva aplicación aplica exactamente este mapeo y redondea cualquier porcenta
 
 El byte de cada punto también es `229 * duty / 100`. El original escribe la tabla en el EC a través de WMI y deja que el firmware gestione la curva.
 
-La aplicación nueva **no usa `SetFanIndexValue` ni persiste una tabla en el firmware**. Implementa una curva propia de 2–8 puntos en espacio de usuario y cambia la velocidad fija cada 2 s mediante `SetFixedFanSpeed`/`SetGPUFanDuty`. Ventajas: el usuario ve inmediatamente el porcentaje efectivo, puede cambiar la curva sin reescribir el EC y la aplicación puede aplicar histéresis y un guardián independiente. Inconveniente: si la app se cierra de forma forzada, la curva deja de actualizarse y el firmware conserva la última velocidad fija; por eso el arranque siempre aplica Normal y el cierre normal restaura Normal.
+La aplicación nueva **no usa `SetFanIndexValue` ni persiste una tabla en el firmware**. Implementa una curva propia de 2–8 puntos en espacio de usuario y cambia la velocidad fija cada 1 s mediante `SetFixedFanSpeed`/`SetGPUFanDuty`. Ventajas: el usuario ve inmediatamente el porcentaje efectivo, puede cambiar la curva sin reescribir el EC y la aplicación puede aplicar histéresis y un guardián independiente. Inconveniente: si la app se cierra de forma forzada, la curva deja de actualizarse y el firmware conserva la última velocidad fija; por eso el arranque siempre aplica Normal y el cierre normal restaura Normal.
 
 ### 3.5 Lecturas
 
@@ -156,6 +156,23 @@ La aplicación nueva implementa el mismo canal en `FnF1Hotkey.cs`:
 
 Limitación de verificación: el patrón del informe y el registro raw input se han comprobado en el código original y con pruebas unitarias; la recepción del informe real desde el teclado del 15G YC solo puede confirmarse en ese portátil.
 
+### 3.7 Brillo, volumen y OSD
+
+El paquete de ControlCenter incluye `OSD\OSDwindow.exe` y una biblioteca de Core Audio (`CoreAudioApi.dll`). Del análisis de esos componentes y de los informes del teclado se deduce:
+
+- **Brillo**: el teclado propietario envía los mismos informes HID de 4 bytes que Fn+F1: `04 00 00 7D` para bajar y `04 00 00 7E` para subir. ControlCenter los atiende y aplica el cambio de brillo a través de `CPOWERAPI` (el ajuste de brillo del plan de energía activo). El brillo también es accesible por la clase WMI estándar de Windows `WmiMonitorBrightness` / `WmiMonitorBrightnessMethods`.
+- **Volumen**: las teclas de volumen y silencio del teclado las gestiona Windows; ControlCenter se limita a mostrar su indicador. El volumen y el silencio del endpoint de reproducción predeterminado se leen y escriben con Core Audio (`IAudioEndpointVolume`), y `OSDwindow.exe` muestra el OSD cuando Windows notifica el cambio.
+- **OSD**: es un proceso aparte (`OSDwindow.exe`), no una ventana del proceso principal. Muestra el indicador temporal y se oculta solo.
+
+La aplicación nueva **no redistribuye ni ejecuta** `OSDwindow.exe`, `CoreAudioApi.dll` ni ningún otro binario de GIGABYTE. Implementa lo necesario con APIs de Windows y código propio:
+
+- `DisplayBrightnessService.cs`: intenta primero WMI (`WmiMonitorBrightness`/`WmiMonitorBrightnessMethods`); si el firmware no la expone, cae al brillo del plan de energía activo con `powrprof` (`PowerReadACValueIndex`, `PowerWriteACValueIndex`, `PowerSetActiveScheme`), igual que el original.
+- `AudioVolumeService.cs`: interfaces COM de Core Audio (`IMMDeviceEnumerator`, `IMMDevice`, `IAudioEndpointVolume` y `IAudioEndpointVolumeCallback`) definidas en código propio, sin DLL de terceros. Las notificaciones permiten mostrar el OSD también cuando el volumen cambia desde el teclado, la bandeja de Windows u otra aplicación.
+- `OsdForm.cs`: OSD propio (ventana WinForms sin activación, sin barra de tareas, siempre encima, se oculta a los 1,4 s) con iconos y barras dibujados por código.
+- `FnF1Hotkey.cs`: amplía la clasificación del raw input propietario para distinguir Fn+F1 (`04 00 00 84`), brillo abajo (`04 00 00 7D`) y brillo arriba (`04 00 00 7E`); los informes de volumen del vendor se ignoran porque ya los gestiona Windows.
+
+El brillo WMI y el del plan de energía, el volumen Core Audio y el OSD se probaron en el equipo de desarrollo (con restauración de los valores originales). La recepción de los informes Fn de brillo desde el teclado físico del AORUS 15G YC y el conflicto con `OSDwindow.exe` de ControlCenter quedan pendientes de validación en ese portátil.
+
 ## 4. BIOS/EC de referencia
 
 El paquete de BIOS contiene:
@@ -201,9 +218,9 @@ tests/                    Pruebas automáticas de la lógica térmica
 
 - **Arranque**: envía siempre el plan Normal aunque la última sesión terminara en Manual.
 - **Aplicación manual/perfil**: solo cambia el estado interno si todas las llamadas esenciales devuelven éxito. Si falla una llamada esencial, intenta restaurar Normal y lo notifica.
-- **Curva**: cada 2 s calcula el objetivo con la temperatura máxima válida (CPU/GPU). Si sube, aplica de inmediato. Si baja, espera 4 lecturas consecutivas (≈8 s) antes de bajar.
-- **Guardián**: dos lecturas consecutivas por encima del umbral disparan Turbo al 100 %. Para salir exige diez lecturas consecutivas (≈20 s) por debajo de umbral − 8 °C. Turbo no dispara el guardián.
-- **Pérdida de sensores**: si la curva no tiene temperatura válida durante 3 lecturas (≈6 s), pasa a Normal y marca la curva como en pausa. Si el guardián pierde la temperatura durante 15 lecturas (≈30 s), pasa a Normal. Cuando vuelven los sensores, la curva se reanuda.
+- **Curva**: cada 1 s calcula el objetivo con la temperatura máxima válida (CPU/GPU). Si sube, aplica de inmediato. Si baja, espera 4 lecturas consecutivas (≈4 s) antes de bajar.
+- **Guardián**: dos lecturas consecutivas por encima del umbral disparan Turbo al 100 %. Para salir exige diez lecturas consecutivas (≈10 s) por debajo de umbral − 8 °C. Turbo no dispara el guardián.
+- **Pérdida de sensores**: si la curva no tiene temperatura válida durante 3 lecturas (≈3 s), pasa a Normal y marca la curva como en pausa. Si el guardián pierde la temperatura durante 15 lecturas (≈15 s), pasa a Normal. Cuando vuelven los sensores, la curva se reanuda.
 - **Cierre**: restaura Normal por defecto. La opción se puede desactivar en “Mi curva”, pero no es la configuración recomendada.
 
 ### 6.3 Límites deliberados

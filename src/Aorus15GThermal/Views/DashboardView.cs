@@ -85,6 +85,7 @@ public sealed class DashboardView : UserControl
         _cpuGauge.Value = frame.CpuTemp;
         _gpuGauge.Value = frame.GpuTemp;
         _gpuGauge.SubTitle = string.IsNullOrWhiteSpace(frame.GpuName) ? "Temperatura de la tarjeta gráfica" : frame.GpuName;
+        _chartHint.Text = $"Últimos 6 minutos · última lectura {snapshot.Timestamp:HH:mm:ss}";
         _fanCard.SetData(frame, state);
 
         _loadCard.Value = $"{frame.CpuLoad:0} %";

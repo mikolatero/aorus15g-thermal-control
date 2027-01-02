@@ -21,7 +21,7 @@ public sealed class ThermalLogStats
 
 /// <summary>
 /// Registro térmico continuo en CSV diario. Escribe una fila por lectura del
-/// controlador (cada 2 s) mientras esté activado. No envía datos a ningún
+/// controlador (cada 1 s) mientras esté activado. No envía datos a ningún
 /// sitio; el archivo se queda en la carpeta de registros de la aplicación.
 /// </summary>
 public sealed class ThermalSessionLogger : IDisposable

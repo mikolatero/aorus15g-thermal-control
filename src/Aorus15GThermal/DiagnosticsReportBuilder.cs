@@ -31,6 +31,8 @@ public static class DiagnosticsReportBuilder
         sb.AppendLine($"Respaldo de curva: {(state.CurveFallback ? "sí, sin sensores fiables" : "no")}");
         sb.AppendLine($"Firmware: {(state.FirmwareAvailable ? "disponible" : "NO disponible")} · {state.FirmwareStatus}");
         sb.AppendLine($"Atajo Fn+F1: {host.HotkeyStatus}");
+        sb.AppendLine($"Brillo: {(host.IsDemo ? "no se consulta en modo demo" : host.IsBrightnessAvailable ? $"{host.BrightnessPercent} % ({host.BrightnessSourceDescription})" : "no disponible")}");
+        sb.AppendLine($"Volumen: {(host.IsDemo ? "no se consulta en modo demo" : host.IsVolumeAvailable ? $"{host.VolumePercent} % · {(host.IsVolumeMuted ? "silenciado" : "con sonido")}" : "no disponible")}");
         sb.AppendLine($"Último mensaje: {state.LastMessage}");
         if (snapshot is not null)
         {

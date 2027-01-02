@@ -33,12 +33,14 @@ internal static class Program
         var log = new FileLog(store.LogPath);
         var simulation = new SimulationState(args.Contains("--hot"));
         var servicesMode = args.Contains("--services");
+        var quickMode = args.Contains("--quick");
+        var quickLive = args.Contains("--quick-live");
         using var controller = new ThermalController(
             new SimulatedFirmware(simulation),
             new SimulatedSensorFeed(simulation),
             settings,
-            TimeSpan.FromSeconds(2),
-            300,
+            TimeSpan.FromSeconds(1),
+            400,
             new SimulationSystemStatusProvider());
         controller.LogAdded += log.Write;
         using var form = new MainForm(controller, store, log, !servicesMode, null);
@@ -46,6 +48,68 @@ internal static class Program
         {
             try
             {
+                if (quickMode)
+                {
+                    await Task.Delay(700);
+                    form.ShowPage(8);
+                    await Task.Delay(900);
+                    Capture(form, Path.Combine(output, "quick-controles.png"));
+                    form.ShowBrightnessOsdPreview();
+                    await Task.Delay(250);
+                    if (form.OsdWindow.Visible)
+                        Capture(form.OsdWindow, Path.Combine(output, "quick-osd-brillo.png"));
+                    form.ShowVolumeOsdPreview();
+                    await Task.Delay(250);
+                    if (form.OsdWindow.Visible)
+                        Capture(form.OsdWindow, Path.Combine(output, "quick-osd-volumen.png"));
+                    if (quickLive && servicesMode)
+                    {
+                        var brightness0 = form.BrightnessPercent;
+                        var volume0 = form.VolumePercent;
+                        var muted0 = form.IsVolumeMuted;
+                        var brightnessWasAvailable = form.IsBrightnessAvailable;
+                        log.Write("INFO",
+                            $"UiTour: controles reales iniciales brillo={brightness0}%, volumen={volume0}%, silencio={muted0}.");
+                        try
+                        {
+                            if (form.IsBrightnessAvailable)
+                            {
+                                await form.StepBrightnessAsync(-10);
+                                await Task.Delay(250);
+                                    log.Write("INFO", $"UiTour: brillo tras -10% = {form.BrightnessPercent}%; OSD visible={form.OsdWindow.Visible}.");
+                            }
+                            if (form.IsVolumeAvailable)
+                            {
+                                form.StepVolume(-5);
+                                await Task.Delay(250);
+                                log.Write("INFO", $"UiTour: volumen tras -5% = {form.VolumePercent}%; OSD visible={form.OsdWindow.Visible}.");
+                            }
+                        }
+                        finally
+                        {
+                            if (brightnessWasAvailable)
+                                await form.SetBrightnessAsync(brightness0);
+                            if (form.IsVolumeAvailable)
+                            {
+                                if (muted0)
+                                {
+                                    form.SetVolumePercent(volume0);
+                                    form.SetVolumeMuted(true);
+                                }
+                                else
+                                {
+                                    form.SetVolumeMuted(false);
+                                    form.SetVolumePercent(volume0);
+                                }
+                            }
+                            log.Write("INFO",
+                                $"UiTour: controles restaurados brillo={form.BrightnessPercent}%, volumen={form.VolumePercent}%, silencio={form.IsVolumeMuted}.");
+                        }
+                    }
+                    form.ExitApplication();
+                    return;
+                }
+
                 if (servicesMode)
                 {
                     await Task.Delay(3000);
@@ -200,6 +264,18 @@ internal static class Program
                 var logStats = form.ThermalLogger.GetStats();
                 log.Write(logStats.SampleCount > 0 ? "INFO" : "ERROR",
                     $"UiTour: registro térmico con {logStats.SampleCount} muestras; archivo {logStats.CurrentPath ?? "sin archivo"}.");
+
+                form.ShowPage(8);
+                await Task.Delay(800);
+                Capture(form, Path.Combine(output, "12-brillo-sonido.png"));
+                form.ShowBrightnessOsdPreview();
+                await Task.Delay(250);
+                if (form.OsdWindow.Visible)
+                    Capture(form.OsdWindow, Path.Combine(output, "13-osd-brillo.png"));
+                form.ShowVolumeOsdPreview();
+                await Task.Delay(250);
+                if (form.OsdWindow.Visible)
+                    Capture(form.OsdWindow, Path.Combine(output, "14-osd-volumen.png"));
 
                 form.Size = new Size(1180, 740);
                 form.ShowPage(0);

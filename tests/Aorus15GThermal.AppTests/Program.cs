@@ -1,11 +1,15 @@
 using Aorus15GThermal;
 using Aorus15GThermal.Core;
 using Aorus15GThermal.UI;
+using System.Drawing;
 using System.Net;
 using System.Net.Http;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
+using System.Windows.Forms;
 
 namespace Aorus15GThermal.AppTests;
 
@@ -30,6 +34,9 @@ internal static class Program
         Run("Actualizador: detecta la copia instalada frente a la portátil", UpdateInstallLayoutDetection);
         Run("Actualizador: consulta simulada, descarga verificada y la reutiliza", UpdateManagerSimulatedFlow);
         Run("Actualizador: una copia portátil no descarga ni instala", UpdateManagerPortableDoesNotDownload);
+        Run("Fn: clasifica Fn+F1, brillo y rechaza informes ajenos", VendorHidClassification);
+        Run("UI: gauge, métricas y slider invalidan o confirman el valor", QuickUiRefreshes);
+        Run("OSD: muestra brillo y volumen sin robar el foco", OsdNoActivation);
 
         Console.WriteLine();
         Console.WriteLine($"Resultado: {_passed} correctas, {_failed} fallidas.");
@@ -342,6 +349,122 @@ internal static class Program
         content.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue(mediaType);
         return new HttpResponseMessage(HttpStatusCode.OK) { Content = content };
     }
+
+    private static void VendorHidClassification()
+    {
+        Equal(VendorHidAction.FnF1,
+            FnF1Hotkey.ClassifyReport(2, 4, 1, new byte[] { 0x04, 0x00, 0x00, 0x84 }),
+            "Fn+F1");
+        Equal(VendorHidAction.BrightnessDown,
+            FnF1Hotkey.ClassifyReport(2, 4, 1, new byte[] { 0x04, 0x00, 0x00, 0x7D }),
+            "bajar brillo");
+        Equal(VendorHidAction.BrightnessUp,
+            FnF1Hotkey.ClassifyReport(2, 4, 1, new byte[] { 0x04, 0x00, 0x00, 0x7E }),
+            "subir brillo");
+        Check(FnF1Hotkey.IsFnF1Report(2, 4, 1, new byte[] { 0x04, 0x00, 0x00, 0x84 }),
+            "informe Fn+F1 reconocido");
+        Check(!FnF1Hotkey.IsFnF1Report(2, 4, 1, new byte[] { 0x04, 0x00, 0x00, 0x7D }),
+            "el informe de brillo no se confunde con Fn+F1");
+        Equal(VendorHidAction.None,
+            FnF1Hotkey.ClassifyReport(2, 4, 1, new byte[] { 0x04, 0x00, 0x01, 0x85 }),
+            "volumen no se interpreta como brillo");
+        Equal(VendorHidAction.None,
+            FnF1Hotkey.ClassifyReport(2, 4, 1, new byte[] { 0x04, 0x00, 0x00, 0x85 }),
+            "release de volumen ignorado");
+        Equal(VendorHidAction.None,
+            FnF1Hotkey.ClassifyReport(2, 7, 1, new byte[] { 0x04, 0x00, 0x00, 0x7E }),
+            "tamaño HID distinto rechazado");
+        Equal(VendorHidAction.None,
+            FnF1Hotkey.ClassifyReport(1, 4, 1, new byte[] { 0x04, 0x00, 0x00, 0x7E }),
+            "tipo que no es HID rechazado");
+        Equal(VendorHidAction.None,
+            FnF1Hotkey.ClassifyReport(2, 4, 1, new byte[] { 0x04, 0x00, 0x00 }),
+            "informe corto rechazado");
+    }
+
+    private static void QuickUiRefreshes()
+    {
+        using var host = new Form
+        {
+            ShowInTaskbar = false,
+            StartPosition = FormStartPosition.Manual,
+            Location = new Point(-3000, -3000),
+            ClientSize = new Size(360, 320)
+        };
+        using var gauge = new GaugeCard { Bounds = new Rectangle(0, 0, 300, 220) };
+        using var metric = new MetricCard { Bounds = new Rectangle(0, 220, 300, 96) };
+        host.Controls.Add(gauge);
+        host.Controls.Add(metric);
+        host.Show();
+        Application.DoEvents();
+
+        var gaugeInvalidated = 0;
+        gauge.Invalidated += (_, _) => gaugeInvalidated++;
+        gauge.Value = 42;
+        Application.DoEvents();
+        Check(gaugeInvalidated > 0, "GaugeCard.Value debe invalidar el control");
+        var afterFirst = gaugeInvalidated;
+        gauge.Value = 42;
+        Application.DoEvents();
+        Equal(afterFirst, gaugeInvalidated, "asignar el mismo valor no debe repintar de más");
+        gauge.Value = 43;
+        Application.DoEvents();
+        Check(gaugeInvalidated > afterFirst, "un valor nuevo debe invalidar el gauge");
+        var afterValue = gaugeInvalidated;
+        gauge.SubTitle = "CPU de prueba";
+        Application.DoEvents();
+        Check(gaugeInvalidated > afterValue, "un subtítulo nuevo debe invalidar el gauge");
+
+        var metricInvalidated = 0;
+        metric.Invalidated += (_, _) => metricInvalidated++;
+        metric.Value = "50 %";
+        Application.DoEvents();
+        Check(metricInvalidated > 0, "MetricCard.Value debe invalidar el control");
+        var afterMetric = metricInvalidated;
+        metric.Value = "50 %";
+        Application.DoEvents();
+        Equal(afterMetric, metricInvalidated, "asignar el mismo valor a la métrica no repinta de más");
+        metric.Value = "51 %";
+        Application.DoEvents();
+        Check(metricInvalidated > afterMetric, "un valor nuevo debe invalidar la métrica");
+        host.Close();
+
+        using (var slider = new SlimSlider { Minimum = 0, Maximum = 100, Step = 5, Value = 50 })
+        {
+            var commits = 0;
+            slider.ValueCommitted += (_, _) => commits++;
+            slider.Value = 60;
+            Equal(0, commits, "un cambio programático no debe confirmar el slider");
+            var onKeyDown = typeof(SlimSlider).GetMethod(
+                "OnKeyDown", BindingFlags.Instance | BindingFlags.NonPublic);
+            Check(onKeyDown is not null, "se debe poder invocar OnKeyDown en la prueba");
+            onKeyDown!.Invoke(slider, new object[] { new KeyEventArgs(Keys.Right) });
+            Equal(65, slider.Value, "la flecha derecha aumenta un paso");
+            Equal(1, commits, "la interacción del usuario confirma el valor del slider");
+        }
+    }
+
+    private static void OsdNoActivation()
+    {
+        Application.DoEvents();
+        var foreground = GetForegroundWindow();
+        using var osd = new OsdForm();
+        osd.ShowBrightness(65);
+        Application.DoEvents();
+        Check(osd.Visible, "el OSD de brillo debe quedar visible");
+        Equal(QuickSettingKind.Brightness, osd.Kind, "tipo brillo");
+        Equal(65, osd.Value, "valor de brillo");
+        Equal(foreground, GetForegroundWindow(), "mostrar el OSD de brillo no debe activar otra ventana");
+        osd.ShowVolume(35, true);
+        Application.DoEvents();
+        Equal(QuickSettingKind.Volume, osd.Kind, "tipo volumen");
+        Equal(35, osd.Value, "valor de volumen");
+        Check(osd.Muted, "estado silenciado");
+        Equal(foreground, GetForegroundWindow(), "mostrar el OSD de volumen no debe activar otra ventana");
+    }
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr GetForegroundWindow();
 
     private static void ApplyPlan(SimulationState state, FanMode mode, int percent)
     {

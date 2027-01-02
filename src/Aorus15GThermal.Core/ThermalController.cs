@@ -67,7 +67,7 @@ public sealed class ThermalController : IDisposable
         ISensorFeed sensors,
         AppSettings settings,
         TimeSpan? pollInterval = null,
-        int historyLimit = 300,
+        int historyLimit = 400,
         ISystemStatusProvider? systemStatus = null,
         Func<DateTime>? clock = null)
     {
@@ -85,7 +85,7 @@ public sealed class ThermalController : IDisposable
         if (_settings.ThermalTestSeconds is not (30 or 60 or 180)) _settings.ThermalTestSeconds = 60;
         if (_settings.AcProfile is FanMode ac && !Enum.IsDefined(ac)) _settings.AcProfile = null;
         if (_settings.BatteryProfile is FanMode battery && !Enum.IsDefined(battery)) _settings.BatteryProfile = null;
-        _pollInterval = pollInterval ?? TimeSpan.FromSeconds(2);
+        _pollInterval = pollInterval ?? TimeSpan.FromSeconds(1);
         _historyLimit = Math.Max(30, historyLimit);
     }
 
@@ -235,7 +235,7 @@ public sealed class ThermalController : IDisposable
 
     /// <summary>
     /// Reads sensors once and runs the guard/curve state machine. The worker
-    /// calls this every two seconds; diagnostics and tests can call it directly.
+    /// calls this every second; diagnostics and tests can call it directly.
     /// </summary>
     public void PollOnce()
     {

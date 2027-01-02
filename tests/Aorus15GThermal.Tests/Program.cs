@@ -66,6 +66,7 @@ internal static class Program
         Run("Actualizador: descarga, verifica SHA-256 y reporta progreso", UpdateDownloadValid);
         Run("Actualizador: descarga inválida no deja archivo final", UpdateDownloadRejectsInvalid);
         Run("Actualizador: lector sigue redirecciones de GitHub y limita tamaño", UpdateFeedClientBehavior);
+        Run("Controles rápidos: pasos, límites y conversión de volumen", QuickControlMathBehavior);
 
         Console.WriteLine();
         Console.WriteLine($"Resultado: {_passed} correctas, {_failed} fallidas.");
@@ -1424,6 +1425,23 @@ internal static class Program
             }
             Check(rejected, "manifiesto mayor que el límite rechazado");
         }
+    }
+
+    private static void QuickControlMathBehavior()
+    {
+        Equal(60, QuickControlMath.Step(50, 10), "paso de brillo");
+        Equal(0, QuickControlMath.Step(5, -10), "brillo limitado a 0");
+        Equal(100, QuickControlMath.Step(95, 10), "brillo limitado a 100");
+        Equal(45, QuickControlMath.Step(50, -5), "paso de volumen");
+        Equal(0, QuickControlMath.ClampPercent(-20), "porcentaje negativo");
+        Equal(100, QuickControlMath.ClampPercent(180), "porcentaje excesivo");
+        Equal(50, QuickControlMath.PercentFromScalar(0.5f), "0,5 escalar a 50 %");
+        Equal(100, QuickControlMath.PercentFromScalar(1f), "1,0 escalar a 100 %");
+        Equal(0, QuickControlMath.PercentFromScalar(float.NaN), "NaN seguro");
+        Equal(0.6f, QuickControlMath.ScalarFromPercent(60), "60 % a 0,6 escalar");
+        Equal(1f, QuickControlMath.ScalarFromPercent(250), "escalar limitado a 1");
+        Equal(QuickControlMath.BrightnessStep, 10, "paso de brillo público");
+        Equal(QuickControlMath.VolumeStep, 5, "paso de volumen público");
     }
 
     private static string BuildUpdateManifestJson(string version, byte[] installerBytes)

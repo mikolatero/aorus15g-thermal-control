@@ -1,8 +1,8 @@
 # Autoactualizador basado en GitHub Releases
 
-## Estado en la versión 1.5.0
+## Estado en la versión 1.6.0
 
-La app **1.5.0 ya incluye el cliente de actualizaciones**. Comprueba la última release estable de este repositorio, descarga el instalador cuando hay una versión nueva y lo instala únicamente con confirmación del usuario, después de cerrar la app de forma ordenada y volver a abrirla.
+La app **1.6.0 incluye el cliente de actualizaciones**. Comprueba la última release estable de este repositorio, descarga el instalador cuando hay una versión nueva y lo instala únicamente con confirmación del usuario, después de cerrar la app de forma ordenada y volver a abrirla.
 
 Lo que se publica sigue siendo un único manifiesto por release, `update.json`, generado por `tools/New-UpdateManifest.ps1` y adjunto a la release. El contrato v1 está en [`updates/update.schema.json`](https://github.com/mikolatero/aorus15g-thermal-control/blob/main/updates/update.schema.json).
 
@@ -31,7 +31,7 @@ El repositorio, la URL del manifiesto y los nombres de los activos están fijado
 - Se compara la versión instalada, obtenida del ensamblado, con `version` del manifiesto usando mayor, menor y parche como números. Solo se ofrece una versión estrictamente mayor. El canal del contrato es `stable`.
 - Un fallo de red, timeout, HTTP 403/429/5xx o un manifiesto inválido no afecta al control de ventiladores. En una comprobación automática se registra en el log y se muestra en la tarjeta sin interrumpir con avisos; en una manual se muestra el error.
 - La fecha del último intento queda en `settings.json` para no repetir la comprobación automática en cada arranque.
-- La **versión 1.5.0 mostrará “Estás al día”** mientras no exista una release estable posterior a 1.5.0. Para ver una oferta real de actualización debe publicarse primero una versión superior.
+- La **versión 1.6.0 mostrará “Estás al día”** mientras no exista una release estable posterior a 1.6.0. Las versiones 1.5.0 o anteriores reciben la oferta de la 1.6.0 desde que está publicada como release estable.
 
 ### Descarga y verificación
 
@@ -66,28 +66,28 @@ Ejemplo estructural con hashes de relleno; los valores reales los calcula el gen
 {
   "schemaVersion": 1,
   "appId": "Aorus15GThermal",
-  "version": "1.5.0",
-  "tag": "v1.5.0",
+  "version": "1.6.0",
+  "tag": "v1.6.0",
   "channel": "stable",
   "publishedAt": "2026-12-31T13:00:00Z",
-  "releasePage": "https://github.com/mikolatero/aorus15g-thermal-control/releases/tag/v1.5.0",
+  "releasePage": "https://github.com/mikolatero/aorus15g-thermal-control/releases/tag/v1.6.0",
   "assets": {
     "installer": {
-      "fileName": "Aorus15GThermal-Setup-1.5.0.exe",
-      "url": "https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.5.0/Aorus15GThermal-Setup-1.5.0.exe",
-      "size": 63593080,
+      "fileName": "Aorus15GThermal-Setup-1.6.0.exe",
+      "url": "https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.6.0/Aorus15GThermal-Setup-1.6.0.exe",
+      "size": 64960810,
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
     },
     "portableZip": {
-      "fileName": "Aorus15GThermal-1.5.0-win-x64.zip",
-      "url": "https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.5.0/Aorus15GThermal-1.5.0-win-x64.zip",
-      "size": 63314128,
+      "fileName": "Aorus15GThermal-1.6.0-win-x64.zip",
+      "url": "https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.6.0/Aorus15GThermal-1.6.0-win-x64.zip",
+      "size": 64678467,
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
     },
     "portableExe": {
       "fileName": "Aorus15GThermal.exe",
-      "url": "https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.5.0/Aorus15GThermal.exe",
-      "size": 68316012,
+      "url": "https://github.com/mikolatero/aorus15g-thermal-control/releases/download/v1.6.0/Aorus15GThermal.exe",
+      "size": 68357074,
       "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
     }
   }
@@ -123,11 +123,11 @@ El generador puede ejecutarse por separado:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\New-UpdateManifest.ps1 `
-  -Version 1.5.0 -DistDirectory dist
+  -Version 1.6.0 -DistDirectory dist
 ```
 
 ## Verificación realizada y pendiente
 
 - Probadas la lógica y la integración con HTTP simulado para manifiestos válidos e inválidos, redirecciones permitidas y rechazadas, límite de tamaño, descarga con SHA-256 correcto e incorrecto, archivo `.part` limpio, reutilización del instalador y rechazo en copia portátil.
-- El ayudante se probó con un instalador simulado y con el instalador real 1.5.0 en variante sin elevación: esperó al proceso padre, verificó el hash, instaló en la carpeta de prueba, relanzó una app de prueba y el desinstalador dejó la instalación de prueba limpia.
-- **Pendiente en un equipo con elevación interactiva**: ejecutar el ciclo completo desde la interfaz de una copia instalada en `C:\Program Files`, lanzar el instalador final con UAC real, actualizar desde una release estable superior (por ejemplo, 1.5.0 → 1.5.1), comprobar la restauración de Normal y energía al cerrar, y verificar el reinicio automático tras la instalación. También queda pendiente la validación final en el AORUS físico.
+- El ayudante se probó con un instalador simulado y con el instalador real 1.5.0 en variante sin elevación: esperó al proceso padre, verificó el hash, instaló en la carpeta de prueba, relanzó una app de prueba y el desinstalador dejó la instalación de prueba limpia. El usuario confirmó en su equipo que el actualizador de la 1.5.0 funciona.
+- **Pendiente en un equipo con elevación interactiva**: ejecutar el ciclo completo desde la interfaz de una copia instalada en `C:\Program Files`, lanzar el instalador final con UAC real, actualizar desde una release estable superior (1.5.0 → 1.6.0), comprobar la restauración de Normal y energía al cerrar, y verificar el reinicio automático tras la instalación. También queda pendiente la validación final en el AORUS físico.

@@ -14,7 +14,7 @@
 
 ### Instalador (recomendado)
 
-1. Ejecuta `Aorus15GThermal-Setup-1.5.0.exe` y acepta la elevación de administrador. Si aparece SmartScreen porque el instalador no está firmado, revisa el origen y usa “Más información → Ejecutar de todas formas” solo si confías en el archivo.
+1. Ejecuta `Aorus15GThermal-Setup-1.6.0.exe` y acepta la elevación de administrador. Si aparece SmartScreen porque el instalador no está firmado, revisa el origen y usa “Más información → Ejecutar de todas formas” solo si confías en el archivo.
 2. El asistente pide la carpeta de instalación. La recomendada es `C:\Program Files\Aorus15GThermal`. Puedes marcar un acceso directo en el escritorio; los accesos del menú Inicio se crean siempre.
 3. Al terminar puedes marcar **Ejecutar AORUS 15G Thermal Control**.
 
@@ -22,7 +22,7 @@ El instalador copia la app, el ayudante de actualizaciones, el manual, las captu
 
 Para **actualizar** desde una copia instalada, abre **Sistema → Actualizaciones**, pulsa **Buscar actualizaciones** y, si hay una versión estable nueva, usa **Descargar** y después **Instalar y reiniciar**. La app pide confirmación, cierra de forma ordenada, ejecuta el instalador con el perfil Normal restaurado y vuelve a abrir la nueva versión. Conserva los ajustes de `%ProgramData%\Aorus15GThermal`. El detalle está en [ACTUALIZACIONES.md](ACTUALIZACIONES.md).
 
-También puedes **actualizar manualmente**: cierra la app y ejecuta el instalador de la versión nueva sobre la carpeta anterior. Las versiones publicadas están en [Releases](https://github.com/mikolatero/aorus15g-thermal-control/releases/latest). La 1.5.0 muestra “Estás al día” hasta que se publique una release estable posterior. Una copia **portátil** no se actualiza en caliente: abre la release y ejecuta el instalador nuevo.
+También puedes **actualizar manualmente**: cierra la app y ejecuta el instalador de la versión nueva sobre la carpeta anterior. Las versiones publicadas están en [Releases](https://github.com/mikolatero/aorus15g-thermal-control/releases/latest). La 1.6.0 muestra “Estás al día” hasta que se publique una release estable posterior. Una copia **portátil** no se actualiza en caliente: abre la release y ejecuta el instalador nuevo.
 
 Para **desinstalar**, cierra la app y usa **Configuración → Aplicaciones → AORUS 15G Thermal Control → Desinstalar**, o el acceso **Desinstalar** del menú Inicio. El desinstalador borra la carpeta de instalación, los accesos directos y, si estaba activada, la tarea programada `Aorus15GThermal` del inicio con Windows. También elimina la carpeta `%ProgramData%\Aorus15GThermal\Updates` con instaladores descargados y el ayudante. No borra los ajustes, logs ni CSV de `%ProgramData%\Aorus15GThermal`. Si quieres eliminarlos también, bórralos a mano después.
 
@@ -32,7 +32,7 @@ Para **desinstalar**, cierra la app y usa **Configuración → Aplicaciones → 
 
 ### ZIP portátil
 
-1. Descomprime `Aorus15GThermal-1.5.0-win-x64.zip` en una carpeta local con permisos de escritura, por ejemplo `C:\Tools\Aorus15GThermal`.
+1. Descomprime `Aorus15GThermal-1.6.0-win-x64.zip` en una carpeta local con permisos de escritura, por ejemplo `C:\Tools\Aorus15GThermal`.
 2. Ejecuta `Aorus15GThermal.exe` y acepta la elevación de administrador.
 3. La app abre en **Resumen térmico** y aplica al firmware el perfil **Normal**.
 
@@ -59,13 +59,14 @@ El modo demo usa una carpeta separada (`Aorus15GThermal-Demo`) para no mezclar s
 9. En **Test térmico**, lanza primero una carga de **30 segundos** y espera al resultado. Más adelante puedes repetirlo con 1 o 3 minutos.
 10. En **Calibrar curva**, elige objetivo **80 °C** y fases de **30 s** para una primera prueba. Si quieres que la GPU participe, abre tu juego o un benchmark de GPU y déjalo en marcha durante el benchmark de CPU. Al terminar se aplicará la curva obtenida; revisa el resultado y, si no te convence, pulsa **Restaurar curva anterior**.
 11. En **Sistema** puedes probar el **HUD compacto**, activar el **registro térmico continuo**, crear el **inicio con Windows en la bandeja** y enlazar el **modo de energía de Windows**. Si activas el inicio con Windows, la app solo arrancará en bandeja en el siguiente inicio de sesión.
-12. En **Sistema → Actualizaciones**, pulsa **Buscar actualizaciones**. La 1.5.0 mostrará “Estás al día” hasta que exista una release estable posterior. Si desmarcas **Automática**, solo se comprobará cuando pulses el botón.
+12. En **Sistema → Actualizaciones**, pulsa **Buscar actualizaciones**. La 1.6.0 mostrará “Estás al día” hasta que exista una release estable posterior. Si desmarcas **Automática**, solo se comprobará cuando pulses el botón.
+13. En **Brillo y sonido**, prueba los deslizadores, los botones y el silencio. Pulsa **Probar indicador de brillo** y **Probar indicador de volumen** para ver el OSD sin cambiar el brillo ni el volumen.
 
 Si los ventiladores no cambian con Manual, no insistas con Turbo: exporta el informe de **Diagnóstico** y revisa la sección 8.
 
 ## 4. Pantallas
 
-La ventana tiene ocho pantallas. En la barra lateral están **Resumen**, **Ventiladores**, **Mi curva**, **Calibrar curva**, **Automatizar**, **Test térmico**, **Diagnóstico** y **Sistema**; con el teclado puedes saltar con `Ctrl+1`…`Ctrl+8`.
+La ventana tiene nueve pantallas. En la barra lateral están **Resumen**, **Ventiladores**, **Mi curva**, **Calibrar curva**, **Automatizar**, **Test térmico**, **Diagnóstico**, **Sistema** y **Brillo y sonido**; con el teclado puedes saltar con `Ctrl+1`…`Ctrl+9`.
 
 ### Resumen térmico
 
@@ -114,17 +115,17 @@ La curva es monotónica: la velocidad nunca disminuye al aumentar la temperatura
 
 Comportamiento temporal:
 
-- **Subida**: inmediata en la siguiente lectura (cada 2 s).
-- **Bajada**: tras 4 lecturas consecutivas con un objetivo inferior (≈8 s).
-- **Sin temperatura fiable**: tras 3 lecturas (≈6 s) la app pausa la curva y aplica Normal al firmware. Al recuperar sensores, reanuda la curva.
+- **Subida**: inmediata en la siguiente lectura (cada 1 s).
+- **Bajada**: tras 4 lecturas consecutivas con un objetivo inferior (≈4 s).
+- **Sin temperatura fiable**: tras 3 lecturas (≈3 s) la app pausa la curva y aplica Normal al firmware. Al recuperar sensores, reanuda la curva.
 
 Guardián térmico:
 
 - Activable/desactivable con el interruptor.
 - Umbral configurable entre 80 y 100 °C; por defecto 93 °C.
 - Entra tras 2 lecturas consecutivas en o por encima del umbral (≈4 s) y fuerza el 100 %.
-- Sale cuando la temperatura permanece 10 lecturas (≈20 s) por debajo de `umbral − 8 °C`.
-- Si no hay temperatura fiable durante 15 lecturas (≈30 s), vuelve a Normal.
+- Sale cuando la temperatura permanece 10 lecturas (≈10 s) por debajo de `umbral − 8 °C`.
+- Si no hay temperatura fiable durante 15 lecturas (≈15 s), vuelve a Normal.
 - En el perfil Turbo no hace falta que entre: ya está al 100 %.
 
 La opción **Restaurar Normal al cerrar** está activada por defecto. Si se desactiva, al salir de verdad de la app el firmware conserva el último estado fijo o turbo. No se recomienda desactivarla.
@@ -237,7 +238,7 @@ La pantalla **Sistema** reúne el HUD, el inicio con Windows, el enlace con el m
 
 #### Registro térmico continuo
 
-- Activa **Registrar térmicamente cada 2 s**. La app escribe una fila por lectura del controlador en un CSV diario dentro de `%ProgramData%\Aorus15GThermal\logs\thermal-YYYYMMDD.csv`.
+- Activa el interruptor de **Registro térmico continuo**. La app escribe una fila por lectura del controlador (cada segundo) en un CSV diario dentro de `%ProgramData%\Aorus15GThermal\logs\thermal-YYYYMMDD.csv`.
 - Columnas: fecha y hora, CPU, GPU, temperatura máxima, RPM de ambos ventiladores, perfil, salida, guardián, máximo temporal, calibración, test térmico, alimentación, carga de CPU, frecuencia actual, frecuencia máxima y fuente. Separador `;`, BOM UTF-8 y decimales según la configuración regional.
 - Sigue registrando con la ventana oculta en la bandeja o si la app se inicia con `--tray`. Si cierras la app, deja de registrar; al día siguiente crea otro archivo. No hay rotación ni borrado automático: los CSV se quedan en la carpeta de registros hasta que los borres.
 - **Exportar registro de hoy…** copia el CSV diario actual a la ruta que elijas. **Abrir carpeta** abre la carpeta de registros en el Explorador de Windows.
@@ -274,6 +275,31 @@ La pantalla **Sistema** reúne el HUD, el inicio con Windows, el enlace con el m
 - En una copia portátil verás la nueva versión, pero el botón abre la release para actualizar manualmente; no se sobrescriben archivos portátiles en caliente. En **modo demo** las actualizaciones están desactivadas.
 - El actualizador y el instalador no están firmados: el SHA-256 detecta corrupción, pero no sustituye a la firma Authenticode. El detalle técnico y el contrato están en [ACTUALIZACIONES.md](ACTUALIZACIONES.md).
 
+### Brillo y sonido
+
+La pantalla **Brillo y sonido** (también accesible con `Ctrl+9` o desde el menú de la bandeja) reúne el brillo de la pantalla, el volumen de la salida de audio predeterminada y los indicadores OSD.
+
+#### Brillo
+
+- El deslizador y los botones **− 10 %** / **+ 10 %** cambian el brillo del panel interno en pasos del 5 % en el deslizador y del 10 % en los botones. El valor se muestra en grande y el control indica si se usa WMI de pantalla o el brillo del plan de energía activo.
+- La vía principal es la interfaz WMI estándar (`WmiMonitorBrightness` / `WmiMonitorBrightnessMethods`). Si el equipo no la expone, la app usa el ajuste de brillo del plan de energía de Windows, que es la vía que empleaba el OSD original de GIGABYTE.
+- Las teclas Fn de brillo del teclado del portátil se reciben como informes HID propietarios (`04 00 00 7D` para bajar y `04 00 00 7E` para subir) y cambian el brillo en pasos del 10 % mientras la app esté abierta, también en la bandeja. No es un hotkey estándar de Windows.
+- No ejecutes a la vez ControlCenter ni su `OSDwindow.exe`: ambos atenderían las mismas teclas de brillo y podrían aplicar el cambio dos veces.
+
+#### Volumen y silencio
+
+- El deslizador y los botones **− 5 %** / **+ 5 %** controlan el volumen de la salida de audio predeterminada mediante Core Audio (`IAudioEndpointVolume`). **Silenciar** / **Quitar silencio** cambia el estado de silencio.
+- Si ajustas el volumen mientras está silenciado, la app quita el silencio. El valor grande muestra el porcentaje o **Silenciado**.
+- Las teclas de volumen y silencio de Windows siguen siendo gestionadas por Windows. La app se suscribe a las notificaciones de Core Audio y muestra el indicador también cuando el volumen cambia desde el teclado, la bandeja de Windows u otra aplicación.
+- La app no cambia el dispositivo de salida ni la salida de audio de un juego; solo el volumen y el silencio del endpoint predeterminado.
+
+#### Indicadores OSD
+
+- Al cambiar el brillo o el volumen aparece arriba en el centro una tarjeta temporal con icono, nombre, porcentaje y barra. Se oculta a los 1,4 s, no aparece en la barra de tareas, no es una ventana permanente y no activa ni roba el foco a la ventana que estés usando.
+- **Probar indicador de brillo** y **Probar indicador de volumen** muestran el OSD sin cambiar el brillo ni el volumen. Funcionan también en modo demo.
+- En modo demo los deslizadores, botones y teclas no modifican el equipo. Si un control no está disponible en el equipo, la tarjeta lo indica y el control correspondiente queda deshabilitado.
+- El OSD puede tapar una pequeña zona de la pantalla durante 1,4 s. No se muestra sobre juegos en pantalla completa exclusiva si Windows no permite ventanas superpuestas en ese modo.
+
 ## 5. Seguridad y buenas prácticas
 
 - Empieza siempre con Normal y valida Manual al 50 % antes de usar velocidades altas.
@@ -289,6 +315,7 @@ La pantalla **Sistema** reúne el HUD, el inicio con Windows, el enlace con el m
 - No uses la opción “Restaurar Normal al cerrar” desactivada salvo que sepas exactamente qué velocidad queda fijada.
 - La app no permite el 0 % ni velocidades por debajo del 30 %.
 - El HUD es una ventana siempre encima: puede tapar contenido de otras aplicaciones. Ocúltalo con su **×**, con el menú de la bandeja o desde **Sistema** si te molesta.
+- El OSD de brillo y volumen es también una ventana temporal siempre encima (1,4 s) y no roba el foco. No ejecutes a la vez ControlCenter ni su `OSDwindow.exe`: ambos atenderían las mismas teclas de brillo y podrían aplicar el cambio dos veces.
 - El inicio con Windows crea una tarea programada con privilegios altos. Guarda la carpeta de la app en una ubicación que solo puedan modificar los administradores (por ejemplo, `C:\Program Files\Aorus15GThermal`); si está en una carpeta de usuario, cualquier proceso de ese usuario podría modificarla y la tarea la ejecutaría elevada al iniciar sesión. La app avisa en ese caso.
 - El registro térmico continuo ocupa espacio en disco (varias muestras por minuto). Borra los CSV antiguos que no necesites; la app no los elimina automáticamente.
 - Las actualizaciones se instalan solo con confirmación y solo en una copia instalada. Si un test térmico o una calibración están activos, detenlos antes; la app no ofrece instalar en ese estado. Un fallo de la comprobación de actualizaciones no cambia el perfil térmico.
@@ -309,7 +336,7 @@ La pantalla **Sistema** reúne el HUD, el inicio con Windows, el enlace con el m
 | Instalador descargado | `%ProgramData%\Aorus15GThermal\Updates\<versión>\Aorus15GThermal-Setup-<versión>.exe` (se borra al completar la instalación) |
 | Registro del actualizador | `%ProgramData%\Aorus15GThermal\logs\updater.log` e `install-<versión>.log` |
 
-La app se conecta a Internet únicamente para consultar y descargar actualizaciones de GitHub. No envía telemetría, credenciales, registros térmicos ni datos del equipo. El informe de diagnóstico y el CSV se generan y se guardan solo cuando tú lo pides. El CSV incluye temperaturas, RPM, frecuencia y carga de CPU, pero no nombre de usuario ni datos del equipo.
+La app se conecta a Internet únicamente para consultar y descargar actualizaciones de GitHub. No envía telemetría, credenciales, registros térmicos ni datos del equipo. El informe de diagnóstico y el CSV se generan y se guardan solo cuando tú lo pides. El CSV incluye temperaturas, RPM, frecuencia y carga de CPU, pero no nombre de usuario ni datos del equipo. El brillo se lee y escribe en el panel mediante WMI o el plan de energía, y el volumen y el silencio en la salida de audio predeterminada mediante Core Audio; la app no graba audio ni guarda esos valores en `settings.json` ni los envía a ningún sitio.
 
 ## 7. Modo demo
 
@@ -319,7 +346,7 @@ La app se conecta a Internet únicamente para consultar y descargar actualizacio
 
 El modo demo usa firmware y sensores simulados y no escribe nada en el hardware. Es útil para revisar la interfaz o grabar una demostración. La cabecera y la tarjeta de ventilación muestran **SIMULACIÓN**. Los perfiles automáticos usan estado simulado (corriente y sin juego en primer plano).
 
-El HUD y el registro térmico continuo funcionan en modo demo con los datos simulados. El inicio con Windows, el enlace con el modo de energía de Windows y las actualizaciones están deshabilitados en demo para no modificar el equipo. También puedes lanzar la app con `--tray` para que arranque directamente en la bandeja.
+El HUD y el registro térmico continuo funcionan en modo demo con los datos simulados. El inicio con Windows, el enlace con el modo de energía de Windows, las actualizaciones y los controles reales de brillo y volumen están deshabilitados en demo para no modificar el equipo; los botones **Probar indicador** del OSD sí funcionan. También puedes lanzar la app con `--tray` para que arranque directamente en la bandeja.
 
 La variante `--demo-hot` (solo para pruebas de desarrollo) simula picos de temperatura para comprobar el guardián.
 
@@ -349,7 +376,7 @@ La variante `--demo-hot` (solo para pruebas de desarrollo) simula picos de tempe
 | El registro térmico no crece | Está desactivado, no hay lecturas, la carpeta no es escribible o el CSV está bloqueado por otro programa. | Actívalo en **Sistema** y mira el estado y el último error que muestra la tarjeta; libera el archivo o elige otra carpeta de registros. |
 | El inicio con Windows no arranca la app | La tarea no se creó, se movió el ejecutable, se desactivó la tarea o el inicio de sesión aún no ha ocurrido. | Activa de nuevo la opción desde este ejecutable (la app recrea la tarea) y comprueba en el Programador de tareas que `Aorus15GThermal` apunta a la ruta actual y está habilitada. |
 | El modo de energía de Windows no cambia | El enlace está desactivado, la API de overlay no está disponible o el enlace no pudo aplicarse. | Activa el enlace en **Sistema** y mira el modo actual y el registro. Al desactivarlo o cerrar la app se restaura el modo original. |
-| No aparece ninguna actualización nueva | La app ya está en la última versión estable, la comprobación automática está desactivada o no hay conexión con GitHub. | Pulsa **Buscar actualizaciones** en **Sistema → Actualizaciones** y mira el estado. La 1.5.0 estará al día hasta que se publique una versión estable posterior. |
+| No aparece ninguna actualización nueva | La app ya está en la última versión estable, la comprobación automática está desactivada o no hay conexión con GitHub. | Pulsa **Buscar actualizaciones** en **Sistema → Actualizaciones** y mira el estado. La 1.6.0 estará al día hasta que se publique una versión estable posterior. |
 | No deja instalar la actualización | La copia es portátil, no está instalada en una carpeta administrada, hay un test o calibración activos o el instalador ya no está verificado. | Instala con el instalador, detén el test/calibración y vuelve a **Buscar actualizaciones**. En una copia portátil usa **Ver release** y ejecuta el instalador nuevo. |
 | La actualización falla o no se reinicia la app | El SHA-256 no coincide, se canceló el UAC, faltaba el ayudante o el instalador devolvió un error. | El ayudante intenta reabrir la versión anterior. Revisa `%ProgramData%\Aorus15GThermal\logs\updater.log` e `install-<versión>.log`; si hace falta, instala manualmente desde la release. |
 
@@ -374,12 +401,13 @@ Genera un TXT en el Escritorio. Si las clases no aparecen, el problema está en 
 - `Ctrl+6`: Test térmico
 - `Ctrl+7`: Diagnóstico
 - `Ctrl+8`: Sistema
+- `Ctrl+9`: Brillo y sonido
 
-En los teclados con teclado numérico también funcionan `Ctrl+1`…`Ctrl+8` del bloque numérico.
+En los teclados con teclado numérico también funcionan `Ctrl+1`…`Ctrl+9` del bloque numérico. Las teclas Fn de brillo del portátil se atienden mediante el informe HID propietario (ver Brillo y sonido).
 
 ## 10. Qué no hace esta aplicación
 
-- No controla RGB, batería, límites de carga, overclocking ni audio/red. El modo de energía de Windows solo se enlaza de forma opcional y no cambia los límites de potencia ni el boost del procesador.
+- No controla RGB, batería, límites de carga ni overclocking. Sí cambia el brillo del panel y el volumen y silencio de la salida de audio predeterminada (Brillo y sonido); no cambia el dispositivo de salida ni la salida de audio de un juego. El modo de energía de Windows solo se enlaza de forma opcional y no cambia los límites de potencia ni el boost del procesador.
 - No actualiza ni modifica BIOS o EC.
 - No accede directamente a los registros del EC ni al SMBus.
 - No sustituye los límites térmicos del firmware: el guardián es una capa adicional.

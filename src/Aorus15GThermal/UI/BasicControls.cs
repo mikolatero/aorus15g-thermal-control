@@ -328,8 +328,10 @@ public sealed class SlimSlider : Control
     private int _value = 60;
     private bool _dragging;
     private bool _hover;
+    private bool _dragChanged;
 
     public event EventHandler? ValueChanged;
+    public event EventHandler? ValueCommitted;
     public Color AccentColor { get; set; } = Theme.Accent;
 
     public int Minimum
@@ -404,6 +406,7 @@ public sealed class SlimSlider : Control
         if (!Enabled || e.Button != MouseButtons.Left) return;
         Focus();
         _dragging = true;
+        _dragChanged = false;
         Capture = true;
         SetFromX(e.X);
     }
@@ -419,27 +422,39 @@ public sealed class SlimSlider : Control
         base.OnMouseUp(e);
         _dragging = false;
         Capture = false;
+        var changed = _dragChanged;
+        _dragChanged = false;
         Invalidate();
+        if (changed && Enabled) ValueCommitted?.Invoke(this, EventArgs.Empty);
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if (Enabled)
         {
-            if (e.KeyCode is Keys.Left or Keys.Down) { Value -= _step; e.Handled = true; }
-            else if (e.KeyCode is Keys.Right or Keys.Up) { Value += _step; e.Handled = true; }
-            else if (e.KeyCode == Keys.Home) { Value = _minimum; e.Handled = true; }
-            else if (e.KeyCode == Keys.End) { Value = _maximum; e.Handled = true; }
+            if (e.KeyCode is Keys.Left or Keys.Down) { SetFromKeyboard(_value - _step); e.Handled = true; }
+            else if (e.KeyCode is Keys.Right or Keys.Up) { SetFromKeyboard(_value + _step); e.Handled = true; }
+            else if (e.KeyCode == Keys.Home) { SetFromKeyboard(_minimum); e.Handled = true; }
+            else if (e.KeyCode == Keys.End) { SetFromKeyboard(_maximum); e.Handled = true; }
         }
         base.OnKeyDown(e);
     }
 
+    private void SetFromKeyboard(int value)
+    {
+        var before = _value;
+        Value = value;
+        if (_value != before) ValueCommitted?.Invoke(this, EventArgs.Empty);
+    }
+
     private void SetFromX(int x)
     {
+        var before = _value;
         const float padding = 11f;
         var usable = Math.Max(1f, Width - padding * 2);
         var t = Math.Clamp((x - padding) / usable, 0f, 1f);
         Value = (int)Math.Round(_minimum + t * (_maximum - _minimum), MidpointRounding.AwayFromZero);
+        if (_value != before) _dragChanged = true;
     }
 
     protected override void OnPaint(PaintEventArgs e)

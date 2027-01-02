@@ -18,6 +18,7 @@ public sealed class MainForm : Form
     private const int AutomationPage = 4;
     private const int CalibrationPage = 3;
     private const int SystemPage = 7;
+    private const int QuickSettingsPage = 8;
     private static readonly string[] PageTitles =
     {
         "Resumen térmico",
@@ -27,7 +28,8 @@ public sealed class MainForm : Form
         "Automatización",
         "Test térmico",
         "Diagnóstico",
-        "Sistema"
+        "Sistema",
+        "Brillo y sonido"
     };
 
     private static readonly string[] PageSubtitles =
@@ -39,7 +41,8 @@ public sealed class MainForm : Form
         "Perfiles por energía o juego, bandeja del sistema y temporizador.",
         "Test de salud térmica con detección de limitación y exportación CSV.",
         "Estado de WMI, sensores, registro y herramientas de soporte.",
-        "HUD, inicio con Windows, energía, registro térmico y actualizaciones."
+        "HUD, inicio con Windows, energía, registro térmico y actualizaciones.",
+        "Brillo de pantalla, volumen, silencio e indicadores OSD."
     };
 
     private readonly ThermalController _controller;
@@ -75,6 +78,11 @@ public sealed class MainForm : Form
     private readonly SystemView _systemView;
     private readonly UpdateManager _updates;
     private readonly System.Windows.Forms.Timer _updateTimer;
+    private readonly DisplayBrightnessService _brightness;
+    private readonly AudioVolumeService _volume;
+    private readonly OsdForm _osd;
+    private readonly SemaphoreSlim _brightnessGate = new(1, 1);
+    private readonly QuickSettingsView _quickSettingsView;
     private readonly ThermalSessionLogger _thermalLogger;
     private readonly WindowsPowerModeController _powerMode = new();
     private readonly Control[] _pages;
@@ -91,6 +99,7 @@ public sealed class MainForm : Form
     private ToolStripMenuItem? _trayMaxHold;
     private ToolStripMenuItem? _trayCancelMax;
     private ToolStripMenuItem? _trayHud;
+    private ToolStripMenuItem? _trayQuickSettings;
     private HudForm? _hud;
     private bool _startInTray;
     private bool _powerLinkApplied;
@@ -98,12 +107,19 @@ public sealed class MainForm : Form
     private bool _powerModeErrorShown;
     private Task? _startTask;
     private long _lastHotkeyTick = -10000;
+    private long _lastBrightnessKeyTick = -10000;
+    private long _lastBrightnessSetTick = -10000;
     private bool _started;
     private bool _closing;
     private bool _allowClose;
     private bool _forceExit;
     private bool _sessionEnding;
     private bool _busy;
+    private bool _brightnessAvailable;
+    private bool _volumeAvailable;
+    private bool _volumeMuted;
+    private int _brightnessPercent;
+    private int _volumePercent;
     private int _currentPage;
 
     public ThermalController Controller => _controller;
@@ -117,8 +133,15 @@ public sealed class MainForm : Form
     public bool IsHudVisible => _hud is { Visible: true };
     public ThermalSessionLogger ThermalLogger => _thermalLogger;
     public HudForm? HudWindow => _hud;
+    public OsdForm OsdWindow => _osd;
     public bool IsWindowsPowerModeAvailable => !_demo && _powerMode.IsAvailable;
     public UpdateStatus GetUpdateStatus() => _updates.Status;
+    public bool IsBrightnessAvailable => !_demo && _brightnessAvailable;
+    public int BrightnessPercent => _brightnessPercent;
+    public string BrightnessSourceDescription => _brightness.SourceDescription;
+    public bool IsVolumeAvailable => !_demo && _volumeAvailable;
+    public int VolumePercent => _volumePercent;
+    public bool IsVolumeMuted => _volumeMuted;
 
     public MainForm(
         ThermalController controller,
@@ -135,6 +158,10 @@ public sealed class MainForm : Form
         _demo = demo;
         _startInTray = startInTray;
         _updates = updates ?? new UpdateManager(_fileLog, _demo);
+        _brightness = new DisplayBrightnessService();
+        _volume = new AudioVolumeService();
+        _osd = new OsdForm();
+        _volume.VolumeChanged += OnVolumeChanged;
         _updateTimer = new System.Windows.Forms.Timer { Interval = (int)TimeSpan.FromHours(1).TotalMilliseconds };
         _updateTimer.Tick += async (_, _) => await MaybeAutoCheckForUpdatesAsync();
         WindowsFeed = windowsFeed;
@@ -194,8 +221,8 @@ public sealed class MainForm : Form
         _brandSub = SidebarLabel("THERMAL CONTROL", Theme.Font(7.5f, FontStyle.Bold), Theme.Accent);
         _brandTag = SidebarLabel("15G YC · WMI ACPI", Theme.Font(7.5f), Theme.Faint);
 
-        var glyphs = new[] { "▦", "✣", "∿", "◎", "⚡", "⏱", "⚙", "▤" };
-        var names = new[] { "Resumen", "Ventiladores", "Mi curva", "Calibrar curva", "Automatizar", "Test térmico", "Diagnóstico", "Sistema" };
+        var glyphs = new[] { "▦", "✣", "∿", "◎", "⚡", "⏱", "⚙", "▤", "☀" };
+        var names = new[] { "Resumen", "Ventiladores", "Mi curva", "Calibrar curva", "Automatizar", "Test térmico", "Diagnóstico", "Sistema", "Brillo y sonido" };
         _nav = new NavButton[glyphs.Length];
         for (var i = 0; i < _nav.Length; i++)
         {
@@ -302,10 +329,11 @@ public sealed class MainForm : Form
         _thermalTestView = new ThermalTestView(this);
         _diagnostics = new DiagnosticsView(this);
         _systemView = new SystemView(this);
+        _quickSettingsView = new QuickSettingsView(this);
         _pages = new Control[]
         {
             _dashboard, _fans, _curve, _curveCalibrationView, _automation, _thermalTestView, _diagnostics,
-            _systemView
+            _systemView, _quickSettingsView
         };
         InitializeTray();
 
@@ -412,6 +440,7 @@ public sealed class MainForm : Form
             UpdateAllFromState(_controller.State);
             if (_controller.SnapshotSettings().ShowHud) SetHudEnabled(true, persist: false);
             ApplyWindowsPowerLink(_controller.State, force: true);
+            await RefreshQuickSettingsAsync();
             _updateTimer.Start();
             _ = MaybeAutoCheckForUpdatesAsync();
         }
@@ -431,6 +460,7 @@ public sealed class MainForm : Form
         _pageSubtitle.Text = PageSubtitles[index];
         if (index == DiagnosticsPage) _diagnostics.OnActivated();
         if (index == SystemPage) _systemView.OnActivated();
+        if (index == QuickSettingsPage) _quickSettingsView.OnActivated();
         PerformLayout();
     }
 
@@ -724,6 +754,218 @@ public sealed class MainForm : Form
             return;
         }
         if (!IsDisposed) _systemView.RefreshUpdates();
+    }
+
+    public async Task RefreshQuickSettingsAsync()
+    {
+        if (_closing) return;
+        if (_demo)
+        {
+            _brightnessAvailable = false;
+            _volumeAvailable = false;
+            if (!IsDisposed) _quickSettingsView?.RefreshView();
+            return;
+        }
+        try
+        {
+            var brightness = await Task.Run(() =>
+            {
+                var ok = _brightness.TryGetBrightness(out var value);
+                return (Ok: ok, Value: value);
+            });
+            var volumeOk = _volume.TryGetState(out var volumeState);
+            if (IsDisposed || _closing) return;
+            _brightnessAvailable = brightness.Ok;
+            if (brightness.Ok) _brightnessPercent = brightness.Value;
+            _volumeAvailable = volumeOk;
+            if (volumeOk)
+            {
+                _volumePercent = volumeState.Percent;
+                _volumeMuted = volumeState.Muted;
+            }
+            _quickSettingsView?.RefreshView();
+        }
+        catch (Exception ex)
+        {
+            _fileLog.Write("WARN", "Brillo y volumen: " + ex.Message);
+        }
+    }
+
+    public async Task SetBrightnessAsync(int percent)
+    {
+        if (_demo || _closing) return;
+        await _brightnessGate.WaitAsync();
+        try
+        {
+            await ApplyBrightnessCoreAsync(QuickControlMath.ClampPercent(percent));
+        }
+        finally
+        {
+            _brightnessGate.Release();
+        }
+    }
+
+    public async Task StepBrightnessAsync(int delta)
+    {
+        if (_demo || _closing) return;
+        await _brightnessGate.WaitAsync();
+        try
+        {
+            if (IsDisposed || _closing) return;
+            var current = _brightnessPercent;
+            if (!_brightnessAvailable ||
+                Environment.TickCount64 - _lastBrightnessSetTick > 800)
+            {
+                var read = await Task.Run(() =>
+                {
+                    var ok = _brightness.TryGetBrightness(out var value);
+                    return (Ok: ok, Value: value);
+                });
+                if (IsDisposed || _closing) return;
+                if (!read.Ok)
+                {
+                    _brightnessAvailable = false;
+                    _quickSettingsView?.RefreshView();
+                    return;
+                }
+                current = read.Value;
+                _brightnessPercent = current;
+                _brightnessAvailable = true;
+            }
+            await ApplyBrightnessCoreAsync(QuickControlMath.Step(current, delta));
+        }
+        catch (Exception ex)
+        {
+            _fileLog.Write("WARN", "Brillo: " + ex.Message);
+        }
+        finally
+        {
+            _brightnessGate.Release();
+        }
+    }
+
+    private async Task ApplyBrightnessCoreAsync(int target)
+    {
+        target = QuickControlMath.ClampPercent(target);
+        var applied = await Task.Run(() => _brightness.TrySetBrightness(target));
+        if (IsDisposed || _closing) return;
+        if (!applied)
+        {
+            _brightnessAvailable = false;
+            _fileLog.Write("WARN", "Brillo: no se pudo aplicar " + target + " %.");
+            ShowToast("No se pudo cambiar el brillo de la pantalla.", LogLevel.Warning);
+            _quickSettingsView?.RefreshView();
+            return;
+        }
+
+        if (IsDisposed || _closing) return;
+        _brightnessAvailable = true;
+        _brightnessPercent = target;
+        _lastBrightnessSetTick = Environment.TickCount64;
+        _osd.ShowBrightness(_brightnessPercent);
+        _quickSettingsView?.RefreshView();
+    }
+
+    public void SetVolumePercent(int percent)
+    {
+        if (_demo || _closing) return;
+        if (!_volumeAvailable && !_volume.IsAvailable)
+        {
+            _volumeAvailable = false;
+            _quickSettingsView?.RefreshView();
+            return;
+        }
+        if (_volumeMuted) _volume.TrySetMuted(false);
+        if (!_volume.TrySetPercent(QuickControlMath.ClampPercent(percent)))
+        {
+            VolumeFailed();
+            return;
+        }
+        RefreshVolumeState(showOsd: true);
+    }
+
+    public void StepVolume(int delta)
+    {
+        if (_demo || _closing) return;
+        if (!_volume.TryGetState(out var state))
+        {
+            VolumeFailed();
+            return;
+        }
+        _volumeAvailable = true;
+        _volumePercent = state.Percent;
+        _volumeMuted = state.Muted;
+        SetVolumePercent(QuickControlMath.Step(state.Percent, delta));
+    }
+
+    public void SetVolumeMuted(bool muted)
+    {
+        if (_demo || _closing) return;
+        if (!_volumeAvailable && !_volume.IsAvailable)
+        {
+            _volumeAvailable = false;
+            _quickSettingsView?.RefreshView();
+            return;
+        }
+        if (!_volume.TrySetMuted(muted))
+        {
+            VolumeFailed();
+            return;
+        }
+        RefreshVolumeState(showOsd: true);
+    }
+
+    private void RefreshVolumeState(bool showOsd)
+    {
+        if (_demo || _closing) return;
+        if (!_volume.TryGetState(out var state))
+        {
+            VolumeFailed();
+            return;
+        }
+        _volumeAvailable = true;
+        _volumePercent = state.Percent;
+        _volumeMuted = state.Muted;
+        if (showOsd) _osd.ShowVolume(state.Percent, state.Muted);
+        _quickSettingsView?.RefreshView();
+    }
+
+    private void VolumeFailed()
+    {
+        _volumeAvailable = false;
+        _fileLog.Write("WARN", "Volumen: " + (_volume.Error ?? "no disponible."));
+        if (!IsDisposed && !_closing)
+            ShowToast("No se pudo cambiar el volumen del sistema.", LogLevel.Warning);
+        _quickSettingsView?.RefreshView();
+    }
+
+    private void OnVolumeChanged(AudioVolumeState state)
+    {
+        if (IsDisposed || _closing || _demo) return;
+        if (!IsHandleCreated) return;
+        if (InvokeRequired)
+        {
+            try { BeginInvoke(new Action<AudioVolumeState>(OnVolumeChanged), state); } catch { }
+            return;
+        }
+        _volumeAvailable = true;
+        _volumePercent = state.Percent;
+        _volumeMuted = state.Muted;
+        if (_started) _osd.ShowVolume(state.Percent, state.Muted);
+        _quickSettingsView?.RefreshView();
+    }
+
+    public void ShowBrightnessOsdPreview()
+    {
+        if (_demo) _osd.ShowBrightness(70);
+        else _osd.ShowBrightness(_brightnessAvailable ? _brightnessPercent : 70);
+    }
+
+    public void ShowVolumeOsdPreview()
+    {
+        if (_demo) _osd.ShowVolume(50, false);
+        else _osd.ShowVolume(_volumeAvailable ? _volumePercent : 50,
+            _volumeAvailable && _volumeMuted);
     }
 
     public void UpdateAutomationFromView(
@@ -1024,6 +1266,13 @@ public sealed class MainForm : Form
         _trayHud = new ToolStripMenuItem("Mostrar HUD compacto");
         _trayHud.Click += (_, _) => SetHudEnabled(!IsHudVisible);
         _trayMenu.Items.Add(_trayHud);
+        _trayQuickSettings = new ToolStripMenuItem("Brillo y sonido");
+        _trayQuickSettings.Click += (_, _) =>
+        {
+            RestoreFromTray();
+            ShowPage(QuickSettingsPage);
+        };
+        _trayMenu.Items.Add(_trayQuickSettings);
         _trayMenu.Items.Add(new ToolStripSeparator());
         _trayExit = new ToolStripMenuItem("Salir (restaurar Normal)");
         _trayExit.Click += (_, _) => ExitFromTray();
@@ -1070,6 +1319,7 @@ public sealed class MainForm : Form
             _trayHud.Checked = IsHudVisible;
             _trayHud.Enabled = !_closing;
         }
+        if (_trayQuickSettings is not null) _trayQuickSettings.Enabled = !_closing;
     }
 
     private void RestoreFromTray()
@@ -1458,8 +1708,14 @@ public sealed class MainForm : Form
         _brandModel.SetBounds(68, 17, 142, 24);
         _brandSub.SetBounds(68, 39, 142, 16);
         _brandTag.SetBounds(68, 54, 142, 17);
+        // Con nueve apartados hay que compactar la barra en la altura mínima
+        // para que el último botón no pise la tarjeta de seguridad.
+        var compactNav = h < 760;
+        var navTop = compactNav ? 98 : 104;
+        var navHeight = compactNav ? 40 : 42;
+        var navPitch = compactNav ? 44 : 46;
         for (var i = 0; i < _nav.Length; i++)
-            _nav[i].SetBounds(14, 110 + i * 48, 194, 44);
+            _nav[i].SetBounds(14, navTop + i * navPitch, 194, navHeight);
         _sideCard.SetBounds(14, h - 204, 194, 134);
         _versionLabel.SetBounds(20, h - 36, 190, 18);
         _demoLabel.SetBounds(20, h - 54, 190, 18);
@@ -1496,7 +1752,8 @@ public sealed class MainForm : Form
         {
             try
             {
-                if (_fnF1Hotkey.MatchesRawInput(m.LParam))
+                var action = _fnF1Hotkey.ReadAction(m.LParam);
+                if (action == VendorHidAction.FnF1)
                 {
                     var now = Environment.TickCount64;
                     // Una pulsación puede generar varios mensajes; se evita un doble toggle.
@@ -1504,6 +1761,18 @@ public sealed class MainForm : Form
                     {
                         _lastHotkeyTick = now;
                         _ = HandleFnF1Async();
+                    }
+                }
+                else if (action is VendorHidAction.BrightnessDown or VendorHidAction.BrightnessUp)
+                {
+                    var now = Environment.TickCount64;
+                    if (now - _lastBrightnessKeyTick >= 90)
+                    {
+                        _lastBrightnessKeyTick = now;
+                        var direction = action == VendorHidAction.BrightnessUp
+                            ? QuickControlMath.BrightnessStep
+                            : -QuickControlMath.BrightnessStep;
+                        _ = StepBrightnessAsync(direction);
                     }
                 }
             }
@@ -1558,12 +1827,12 @@ public sealed class MainForm : Form
     {
         if (e.Control)
         {
-            if (e.KeyCode is >= Keys.D1 and <= Keys.D8)
+            if (e.KeyCode is >= Keys.D1 and <= Keys.D9)
             {
                 ShowPage(e.KeyCode - Keys.D1);
                 e.Handled = true;
             }
-            else if (e.KeyCode is >= Keys.NumPad1 and <= Keys.NumPad8)
+            else if (e.KeyCode is >= Keys.NumPad1 and <= Keys.NumPad9)
             {
                 ShowPage(e.KeyCode - Keys.NumPad1);
                 e.Handled = true;
@@ -1601,6 +1870,7 @@ public sealed class MainForm : Form
         _closing = true;
         _toastTimer.Stop();
         _toast.Visible = false;
+        _osd.Hide();
         _thermalLoad.Stop();
         _calibrationLoad.Stop();
         RestoreWindowsPowerLink();
@@ -1631,12 +1901,16 @@ public sealed class MainForm : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         try { _updates.StatusChanged -= OnUpdateStatusChanged; } catch { }
+        try { _volume.VolumeChanged -= OnVolumeChanged; } catch { }
         try { _controller.TemporaryMaxExpired -= OnTemporaryMaxExpired; } catch { }
         try { _controller.CurveCalibrationUpdated -= OnCurveCalibrationUpdated; } catch { }
         _fnF1Hotkey.Unregister();
         _updateTimer.Stop();
         _updateTimer.Dispose();
         _updates.Dispose();
+        _volume.Dispose();
+        _osd.Dispose();
+        _brightnessGate.Dispose();
         _thermalLoad.Dispose();
         _calibrationLoad.Dispose();
         _thermalLogger.Dispose();

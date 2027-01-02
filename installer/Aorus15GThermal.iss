@@ -1,5 +1,5 @@
 #define MyAppName "AORUS 15G Thermal Control"
-#define MyAppVersion "1.5.0"
+#define MyAppVersion "1.6.0"
 #define MyAppPublisher "Proyecto independiente"
 #define MyAppExeName "Aorus15GThermal.exe"
 #define MyAppGuid "{{7FA25B98-1DED-4021-8937-536AF36C43B2}"
@@ -18,7 +18,7 @@
   #define MyPrivileges "admin"
   #define MyDefaultDir "{autopf}\Aorus15GThermal"
   #define MyOutputDir "..\dist"
-  #define MyOutputBaseFilename "Aorus15GThermal-Setup-1.5.0"
+  #define MyOutputBaseFilename "Aorus15GThermal-Setup-1.6.0"
   #define MyMutex "Local\Aorus15GThermal_SingleInstance"
 #endif
 
@@ -49,7 +49,7 @@ CloseApplications=yes
 RestartApplications=no
 AppMutex={#MyMutex}
 SetupLogging=yes
-VersionInfoVersion=1.5.0.0
+VersionInfoVersion=1.6.0.0
 VersionInfoCompany={#MyAppPublisher}
 VersionInfoDescription=Instalador de AORUS 15G Thermal Control
 VersionInfoProductName={#MyGroupName}

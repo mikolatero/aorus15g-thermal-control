@@ -97,8 +97,8 @@ public static class Program
             firmware,
             sensorFeed,
             settings,
-            TimeSpan.FromSeconds(2),
-            historyLimit: 300,
+            TimeSpan.FromSeconds(1),
+            historyLimit: 400,
             systemStatus: systemStatus);
         controller.LogAdded += fileLog.Write;
 
